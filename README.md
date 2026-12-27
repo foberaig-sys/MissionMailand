@@ -1,0 +1,86 @@
+# Mission Mailand – iOS-App
+
+Partyspiel für eine Gruppenreise zu sechst nach Mailand: täglich eine Geheimmission auf dem Fahrschein,
+Punktestand mit Obergrenze je Challenge und die Regeln. Gebaut mit **Expo / React Native** (SDK 58).
+Die App braucht kein Internet und kein Konto; alle Daten bleiben auf dem jeweiligen iPhone.
+
+> Vorsicht, Spoiler: Alle Missionen stehen im Klartext in `src/game/content.ts`.
+
+## Auf dem Mac bauen und aufs iPhone installieren
+
+### Einmalig einrichten
+
+1. **Xcode** (aktuelle Version) aus dem Mac App Store installieren, einmal öffnen und die iOS-Komponenten laden lassen.
+2. In Xcode unter **Settings → Accounts** mit der Apple-ID des Developer-Kontos anmelden. Dann das Team wählen,
+   **Manage Certificates → + → Apple Development**.
+3. [Homebrew](https://brew.sh) installieren, danach im Terminal:
+
+   ```bash
+   brew install node cocoapods
+   ```
+
+4. Projekt holen:
+
+   ```bash
+   git clone -b claude/serene-clarke-xjla33 https://github.com/foberaig-sys/MissionMailand.git
+   cd MissionMailand
+   npm ci
+   ```
+
+### iPhone installieren
+
+1. iPhone per Kabel anschließen, entsperren und **Diesem Computer vertrauen** bestätigen.
+2. Am iPhone **Einstellungen → Datenschutz & Sicherheit → Entwicklermodus** einschalten (startet neu).
+   Der Punkt erscheint erst, wenn das iPhone einmal mit Xcode verbunden war.
+3. Im Projektordner:
+
+   ```bash
+   npm run iphone
+   ```
+
+   iPhone auswählen, bei Nachfrage das Team wählen. Der erste Build dauert am längsten.
+
+Die App läuft danach ohne Mac und ohne Kabel. Für jedes weitere iPhone die drei Schritte wiederholen.
+Mit dem Developer-Konto bleibt sie bis zu ein Jahr gültig.
+
+### Im Simulator ansehen
+
+```bash
+npm run ios
+```
+
+### Verteilen über TestFlight (statt Kabel)
+
+1. In [App Store Connect](https://appstoreconnect.apple.com) eine App mit der Bundle-ID
+   `at.oberaigner.missionmailand` anlegen (die ID entsteht beim ersten Build).
+2. `npx expo prebuild -p ios`, dann `xed ios`.
+3. In Xcode als Ziel **Any iOS Device** wählen, **Product → Archive**, dann
+   **Distribute App → TestFlight & App Store**.
+
+Interne Tester (Personen im eigenen App-Store-Connect-Team) können sofort laden. Für externe Tester prüft
+Apple den ersten Build, das kann Tage dauern.
+
+## Wichtig beim Spielen
+
+- Auf jedem iPhone die Namen in **derselben Reihenfolge** eintragen: Die Missionen hängen am Platz.
+- Die Punkte werden nicht zwischen den Handys abgeglichen. Eine Person führt den Punktestand.
+- Missionen öffnen am 30.12., 31.12. und 1.1. jeweils um Mitternacht. Eine offene Mission verschwindet nach
+  45 Sekunden sowie beim Verlassen der App oder des Tabs.
+
+## Entwicklung
+
+```bash
+npm test           # Spiellogik
+npm run typecheck  # TypeScript
+```
+
+| Pfad | Inhalt |
+|---|---|
+| `src/game/content.ts` | Missionen, Reisetage, Challenges, Regeln |
+| `src/game/game.ts` | Spiellogik (reine Funktionen) |
+| `src/store.tsx` | Zustand und Speichern |
+| `src/app/` | Bildschirme (Expo Router) |
+| `src/ui/` | Farben, Schrift, Bausteine |
+| `scripts/make-icon.js` | erzeugt Icon und Startbild |
+
+`ios/` wird von Expo erzeugt und nicht eingecheckt; Einstellungen gehören in `app.json`.

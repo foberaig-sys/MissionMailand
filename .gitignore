@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+.expo/
+dist/
+# Werden von Expo (Continuous Native Generation) erzeugt
+ios/
+android/
+*.tsbuildinfo
+expo-env.d.ts
