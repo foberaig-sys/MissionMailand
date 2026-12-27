@@ -1,97 +1,275 @@
-import { useIsFocused } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import type { PropsWithChildren } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { Children, Fragment, type PropsWithChildren, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { type, useTheme } from './theme';
+import { PLAYER_COUNT, playerName } from '../game/game';
+import { useGame } from '../store';
+import { Avatar } from './Avatar';
+import { haptic } from './haptics';
+import { Symbol } from './Symbol';
+import { GUTTER, type, useTheme } from './theme';
 
-/** Scrollende Seite mit großer Überschrift; `sun` = gelber Hintergrund. */
-export function Screen({ title, sun, children }: PropsWithChildren<{ title: string; sun?: boolean }>) {
+/** Stapel eines Tabs mit nativer Titelleiste (großer Titel, der beim Scrollen schrumpft). */
+export function TabStack({ title, children }: PropsWithChildren<{ title: string }>) {
+  const theme = useTheme();
+  return (
+    <Stack
+      screenOptions={{
+        headerTintColor: theme.thread,
+        headerTitleStyle: { color: theme.text },
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: theme.background },
+        contentStyle: { backgroundColor: theme.background },
+      }}>
+      <Stack.Screen name="index" options={{ title, headerLargeTitleEnabled: true }} />
+      {children}
+    </Stack>
+  );
+}
+
+/** Scrollende Seite unter einer nativen Titelleiste. */
+export function Page({ children }: PropsWithChildren) {
+  const theme = useTheme();
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.background }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.page}
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Blatt von unten: Titel, „Fertig“ und fester Fuß für die Hauptaktion. */
+export function Sheet({ title, close = 'Fertig', footer, children }: PropsWithChildren<{ title: string; close?: string; footer?: ReactNode }>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const focused = useIsFocused();
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: sun ? theme.sun : theme.background }}>
-      {focused && <StatusBar style={sun ? 'dark' : 'auto'} />}
-      <ScrollView
-        // iOS rückt unten selbst für die Tab-Leiste ein.
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingTop: 16,
-          paddingHorizontal: 20,
-          paddingBottom: Platform.OS === 'ios' ? 28 : 110,
-        }}
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={[type.title, styles.title, { color: sun ? theme.onSun : theme.text }]}>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <View style={styles.sheetHeader}>
+        <Text accessibilityRole="header" numberOfLines={1} style={[type.headline, { color: theme.text, flex: 1 }]}>
           {title}
         </Text>
-        {children}
-      </ScrollView>
+        <TextButton label={close} onPress={dismiss} />
+      </View>
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>{children}</ScrollView>
+      {footer && (
+        <View style={[styles.footer, { borderTopColor: theme.separator, backgroundColor: theme.card, paddingBottom: insets.bottom + 12 }]}>
+          {footer}
+        </View>
+      )}
     </View>
   );
 }
 
-type ButtonProps = {
-  label: string;
-  onPress: () => void;
-  /** solid = gefüllt, outline = Rahmen, sun = gelb */
-  kind?: 'solid' | 'outline' | 'sun';
-  color?: string;
+/** Schließt das Blatt; ohne Vorgänger (Direktaufruf) geht es zur ersten Seite. */
+export const dismiss = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+export function SectionTitle({ children, detail }: PropsWithChildren<{ detail?: string }>) {
+  const theme = useTheme();
+  return (
+    <View style={styles.sectionTitle}>
+      <Text accessibilityRole="header" style={[type.title2, { color: theme.text, flexShrink: 1 }]}>
+        {children}
+      </Text>
+      {detail && <Text style={[type.subhead, { color: theme.secondary }]}>{detail}</Text>}
+    </View>
+  );
+}
+
+export function Footnote({ children, alert }: PropsWithChildren<{ alert?: boolean }>) {
+  const theme = useTheme();
+  return (
+    <Text accessibilityRole={alert ? 'alert' : undefined} style={[type.footnote, styles.footnote, { color: alert ? theme.thread : theme.secondary }]}>
+      {children}
+    </Text>
+  );
+}
+
+/** Weiße Karte; trennt ihre Zeilen mit Haarlinien wie eine iOS-Liste. */
+export function Card({ children, inset = 16, style }: PropsWithChildren<{ inset?: number; style?: StyleProp<ViewStyle> }>) {
+  const theme = useTheme();
+  const rows = Children.toArray(children);
+  return (
+    <View style={[styles.card, { backgroundColor: theme.card }, style]}>
+      {rows.map((row, i) => (
+        <Fragment key={i}>
+          {i > 0 && <View style={{ height: StyleSheet.hairlineWidth, marginLeft: inset, backgroundColor: theme.separator }} />}
+          {row}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+type RowProps = {
+  title: string;
+  subtitle?: string;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  chevron?: boolean;
   selected?: boolean;
-  disabled?: boolean;
-  style?: StyleProp<ViewStyle>;
+  color?: string;
+  onPress?: () => void;
 };
 
-export function Button({ label, onPress, kind = 'solid', color, selected, disabled, style }: ButtonProps) {
+export function Row({ title, subtitle, leading, trailing, chevron, selected, color, onPress }: RowProps) {
   const theme = useTheme();
-  const main = color ?? theme.text;
-  const filled = kind !== 'outline';
-  const background = kind === 'sun' ? theme.sun : filled ? main : 'transparent';
-  const foreground = kind === 'sun' ? theme.onSun : filled ? (main === theme.onSun ? '#FFFFFF' : theme.background) : main;
+  const content = (
+    <>
+      {leading}
+      <View style={styles.rowText}>
+        <Text style={[type.body, { color: color ?? theme.text }]}>{title}</Text>
+        {subtitle && <Text style={[type.footnote, { color: theme.secondary }]}>{subtitle}</Text>}
+      </View>
+      {trailing}
+      {chevron && <Symbol name="chevron.right" size={13} color={theme.secondary} />}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View accessible style={styles.row}>
+        {content}
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
+      accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: background, borderColor: kind === 'sun' ? theme.sun : main },
-        disabled && { opacity: 0.35 },
-        pressed && { opacity: 0.6 },
-        style,
-      ]}>
-      <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={[type.strong, { color: foreground, flexShrink: 1 }]}>
-        {label}
-      </Text>
+      style={({ pressed }) => [styles.row, (pressed || selected) && { backgroundColor: theme.fill }]}>
+      {content}
     </Pressable>
   );
 }
 
-/** Auswahl aus mehreren Knöpfen, `columns` pro Zeile. */
-export function Picker({ options, value, onChange, columns, color, label }: {
-  options: string[];
-  value: number;
-  onChange: (index: number) => void;
-  columns: number;
-  color: string;
+export function Points({ value, muted }: { value: string; muted?: boolean }) {
+  const theme = useTheme();
+  return <Text style={[type.number, { color: muted ? theme.secondary : theme.text }]}>{value}</Text>;
+}
+
+export function Button({ label, onPress, kind = 'primary', disabled, style }: {
   label: string;
+  onPress: () => void;
+  kind?: 'primary' | 'secondary';
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
+  const theme = useTheme();
+  const primary = kind === 'primary';
   return (
-    <View accessibilityLabel={label} style={styles.picker}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: primary ? theme.sun : theme.fill },
+        disabled && { opacity: 0.4 },
+        pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] },
+        style,
+      ]}>
+      <Text style={[type.headline, { color: primary ? theme.onSun : theme.text, textAlign: 'center' }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress} style={({ pressed }) => [styles.textButton, pressed && { opacity: 0.4 }]}>
+      <Text style={[type.headline, { color: theme.thread }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Segments({ options, value, onChange }: { options: string[]; value: number; onChange: (index: number) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.segments, { backgroundColor: theme.fill }]}>
       {options.map((option, i) => (
-        <View key={i} style={{ width: `${100 / columns}%`, padding: 4 }}>
-          <Button
-            label={option}
-            color={color}
-            kind={i === value ? 'solid' : 'outline'}
-            selected={i === value}
-            onPress={() => onChange(i)}
-            style={{ paddingHorizontal: 8 }}
-          />
+        <Pressable
+          key={option}
+          accessibilityRole="button"
+          accessibilityState={{ selected: i === value }}
+          onPress={() => {
+            haptic.select();
+            onChange(i);
+          }}
+          style={[styles.segment, i === value && { backgroundColor: theme.sun }]}>
+          <Text numberOfLines={1} style={[type.subhead, { fontWeight: '600', color: i === value ? theme.onSun : theme.text }]}>
+            {option}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Avatare zum Antippen. `badges` ersetzt den Haken, etwa durch den Platz auf dem Podest. */
+export function PlayerPicker({ selected, onToggle, exclude, only, badges }: {
+  selected: number[];
+  onToggle: (player: number) => void;
+  exclude?: number;
+  only?: number[];
+  badges?: boolean;
+}) {
+  const { state } = useGame();
+  const theme = useTheme();
+  const players = Array.from({ length: PLAYER_COUNT }, (_, i) => i).filter((p) => p !== exclude && (!only || only.includes(p)));
+  return (
+    <View style={styles.picker}>
+      {players.map((player) => {
+        const position = selected.indexOf(player);
+        const active = position >= 0;
+        return (
+          <Pressable
+            key={player}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={`${playerName(state, player)}${active && badges ? `, ${position + 1}. Platz` : ''}`}
+            onPress={() => {
+              haptic.select();
+              onToggle(player);
+            }}
+            style={({ pressed }) => [styles.pick, pressed && { opacity: 0.6 }]}>
+            <View style={[styles.ring, { borderColor: active ? theme.thread : 'transparent' }]}>
+              <Avatar player={player} size={56} />
+              {active && (
+                <View style={[styles.badge, { backgroundColor: theme.sun, borderColor: theme.card }]}>
+                  {badges ? (
+                    <Text allowFontScaling={false} style={[type.caption, { fontWeight: '700', color: theme.onSun }]}>{position + 1}</Text>
+                  ) : (
+                    <Symbol name="checkmark" size={11} color={theme.onSun} />
+                  )}
+                </View>
+              )}
+            </View>
+            <Text numberOfLines={1} style={[type.footnote, { color: theme.text, fontWeight: active ? '600' : '400' }]}>
+              {playerName(state, player)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Nummerierte Anleitung. */
+export function HowTo({ steps }: { steps: readonly string[] }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.howTo}>
+      {steps.map((text, i) => (
+        <View key={text} style={styles.howToRow}>
+          <Text style={[type.headline, styles.howToNumber, { color: theme.thread }]}>{i + 1}</Text>
+          <Text style={[type.body, { color: theme.text, flex: 1 }]}>{text}</Text>
         </View>
       ))}
     </View>
@@ -99,17 +277,23 @@ export function Picker({ options, value, onChange, columns, color, label }: {
 }
 
 const styles = StyleSheet.create({
-  title: { marginBottom: 12 },
-  button: {
-    minHeight: 48,
-    borderRadius: 10,
-    borderWidth: 2,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  picker: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  page: { paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 32 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER + 4, paddingTop: 14, paddingBottom: 4 },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: GUTTER, paddingTop: 12, gap: 8 },
+  sectionTitle: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 28, marginBottom: 10, paddingHorizontal: 4 },
+  footnote: { marginTop: 8, paddingHorizontal: 16 },
+  card: { borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16, paddingVertical: 9 },
+  rowText: { flex: 1, gap: 1 },
+  button: { minHeight: 50, borderRadius: 25, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  textButton: { minHeight: 44, justifyContent: 'center' },
+  segments: { flexDirection: 'row', borderRadius: 22, padding: 3 },
+  segment: { flex: 1, minHeight: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  picker: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 14, paddingHorizontal: 8, rowGap: 14 },
+  pick: { width: '33.33%', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
+  ring: { borderWidth: 3, borderRadius: 34, padding: 3 },
+  badge: { position: 'absolute', right: -3, bottom: -3, width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  howTo: { padding: 16, gap: 12 },
+  howToRow: { flexDirection: 'row', gap: 10 },
+  howToNumber: { width: 18, textAlign: 'center' },
 });

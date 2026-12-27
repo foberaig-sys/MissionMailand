@@ -13,12 +13,22 @@ import {
 } from './content';
 
 export const PLAYER_COUNT = 6;
+/** Am letzten Tag gibt es keine Mission mehr. */
+export const MISSION_DAYS = 3;
 export const PIN_LENGTH = 4;
 /** Nach so vielen falschen PINs in Folge ist der Platz kurz gesperrt. */
 export const MAX_PIN_FAILS = 5;
 export const PIN_LOCK_MS = 60_000;
 
-export type LogEntry = { id: string; player: number; event: string };
+/** `step` verweist auf den Spielschritt, der den Eintrag erzeugt hat; ohne = von Hand eingetragen. */
+export type LogEntry = { id: string; player: number; event: string; day: number; step?: string };
+
+/** Ergebnis eines Spielschritts. Was `players` bedeutet, hängt vom Schritt ab (siehe plan.ts). */
+export type StepResult = {
+  skipped?: boolean;
+  outcome?: 'done' | 'failed' | 'exposed';
+  players?: number[];
+};
 
 export type Phase = 'test' | 'real';
 
@@ -34,6 +44,8 @@ export type GameState = {
   pinFails: Record<number, { count: number; lockedUntil: number }>;
   /** Für alle sichtbar, damit niemand heimlich eine fremde PIN löscht. */
   pinResets: { player: number; at: number }[];
+  /** Erledigte Spielschritte. */
+  done: Record<string, StepResult>;
 };
 
 export const emptyState = (): GameState => ({
@@ -44,6 +56,7 @@ export const emptyState = (): GameState => ({
   pins: {},
   pinFails: {},
   pinResets: [],
+  done: {},
 });
 
 /** Startet das echte Spiel: Nur die Namen bleiben aus dem Test erhalten. */
@@ -70,7 +83,7 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, log, swaps, pins, pinFails, pinResets } = data as Record<string, unknown>;
+  const { phase, names, log, swaps, pins, pinFails, pinResets, done } = data as Record<string, unknown>;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
@@ -78,14 +91,20 @@ export function parseState(raw: string | null, now: Date): GameState {
 
   if (Array.isArray(names)) state.names = state.names.map((_, i) => (typeof names[i] === 'string' ? names[i] : ''));
   if (Array.isArray(log)) {
-    state.log = log.filter(
-      (x): x is LogEntry =>
-        !!x && typeof x.id === 'string' && isIndex(x.player, PLAYER_COUNT) && eventById.has(x.event),
-    );
+    state.log = log
+      .filter((x) => !!x && typeof x.id === 'string' && isIndex(x.player, PLAYER_COUNT) && eventById.has(x.event))
+      .map((x) => ({
+        id: x.id,
+        player: x.player,
+        event: x.event,
+        // Ältere Einträge haben keinen Tag; ihre Kennung beginnt mit dem Zeitstempel.
+        day: isIndex(x.day, DAYS.length) ? x.day : currentDay(new Date(parseInt(x.id, 10) || 0)),
+        ...(typeof x.step === 'string' ? { step: x.step } : {}),
+      }));
   }
   if (typeof swaps === 'object' && swaps !== null) {
     for (const [player, day] of Object.entries(swaps)) {
-      if (isIndex(Number(player), PLAYER_COUNT) && isIndex(day, DAYS.length)) state.swaps[Number(player)] = day;
+      if (isIndex(Number(player), PLAYER_COUNT) && isIndex(day, MISSION_DAYS)) state.swaps[Number(player)] = day;
     }
   }
   if (typeof pins === 'object' && pins !== null) {
@@ -102,6 +121,17 @@ export function parseState(raw: string | null, now: Date): GameState {
   }
   if (Array.isArray(pinResets)) {
     state.pinResets = pinResets.filter((x) => !!x && isIndex(x.player, PLAYER_COUNT) && typeof x.at === 'number');
+  }
+  if (typeof done === 'object' && done !== null) {
+    for (const [step, result] of Object.entries(done)) {
+      if (typeof result !== 'object' || result === null) continue;
+      const { skipped, outcome, players } = result as Record<string, unknown>;
+      state.done[step] = {
+        ...(skipped === true ? { skipped } : {}),
+        ...(outcome === 'done' || outcome === 'failed' || outcome === 'exposed' ? { outcome } : {}),
+        ...(Array.isArray(players) ? { players: players.filter((p) => isIndex(p, PLAYER_COUNT)) } : {}),
+      };
+    }
   }
   return state;
 }
@@ -146,7 +176,7 @@ export const currentDay = (now: Date) => DAYS.reduce((found, _, i) => (dayReache
 
 export type Mission = { text: string; points: number; swapped: boolean };
 
-/** Jeder Platz bekommt über die drei Tage je eine leichte, mittlere und schwere Mission. */
+/** Jeder Platz bekommt über die drei Missionstage je eine leichte, mittlere und schwere Mission. */
 export function missionFor(state: GameState, player: number, day: number): Mission {
   const test = state.phase === 'test';
   if (state.swaps[player] === day) {
@@ -174,7 +204,7 @@ export const totalScore = (log: LogEntry[], player: number) =>
 
 /** Wie viele Punkte ein Eintrag wegen des Maximums tatsächlich bringt. */
 export const effectOf = (log: LogEntry[], player: number, event: string) =>
-  totalScore([...log, { id: '', player, event }], player) - totalScore(log, player);
+  totalScore([...log, { id: '', player, event, day: 0 }], player) - totalScore(log, player);
 
 export type Standing = { player: number; rank: number; total: number; scores: CategoryScore[] };
 
@@ -189,7 +219,11 @@ export function standings(log: LogEntry[]): Standing[] {
     .sort((a, b) => b.total - a.total || a.player - b.player);
 }
 
+/** Was ein Tag zum Gesamtstand beiträgt. Alle Tage zusammen ergeben immer genau den Gesamtstand. */
+export const dayScore = (log: LogEntry[], player: number, day: number) =>
+  totalScore(log.filter((x) => x.day <= day), player) - totalScore(log.filter((x) => x.day < day), player);
+
 /** 2 → "+2", -1 → "−1", 0 → "0" */
 export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 
-export const pointsLabel = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
+export const pointsLabel = (n: number) => `${n < 0 ? signed(n) : n} ${Math.abs(n) === 1 ? 'Punkt' : 'Punkte'}`;

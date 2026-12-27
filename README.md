@@ -1,7 +1,7 @@
 # Mission Mailand – iOS-App
 
 Partyspiel für eine Gruppenreise zu sechst nach Mailand: täglich eine Geheimmission auf dem Fahrschein,
-Punktestand mit Obergrenze je Challenge und die Regeln. Gebaut mit **Expo / React Native** (SDK 58).
+ein geführter Ablauf über vier Tage, Punktestand und Regeln. Gebaut mit **Expo / React Native** (SDK 58).
 Die App braucht kein Internet und kein Konto; alle Daten bleiben auf dem jeweiligen iPhone.
 
 > Vorsicht, Spoiler: Alle Missionen stehen im Klartext in `src/game/content.ts`.
@@ -51,6 +51,7 @@ Mit dem Developer-Konto bleibt sie bis zu ein Jahr gültig.
 ```bash
 git pull
 npm ci
+rm -rf ios
 npm run iphone
 ```
 
@@ -75,15 +76,22 @@ Apple den ersten Build, das kann Tage dauern.
 
 ## Wichtig beim Spielen
 
-- Auf jedem iPhone die Namen in **derselben Reihenfolge** eintragen: Die Missionen hängen am Platz.
-- Die Punkte werden nicht zwischen den Handys abgeglichen. Eine Person führt den Punktestand.
+- Gespielt wird mit **einem gemeinsamen Handy**, das reihum geht. Handys gleichen sich nicht untereinander ab.
+- Die Missionen hängen am Platz (Person 1 bis 6), nicht am Namen.
+- Die erste Seite zeigt immer den nächsten Schritt. Bis 12 Uhr kommen zuerst offene Schritte vom Vorabend dran,
+  etwa das Objekt um Mitternacht.
 - **Testmodus:** Bis zum 30.12. um Mitternacht sind alle Tage offen und zeigen Testmissionen. Dann startet das
-  echte Spiel von selbst und löscht Punkte, Tausche und PINs aus dem Test. Die Namen bleiben.
+  echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Die Namen bleiben.
 - **PIN:** Beim ersten Öffnen legt jede Person 4 Ziffern fest. Nach 5 falschen Versuchen ist der Platz 1 Minute
-  gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Namen“. Eine PIN gilt nur auf dem Handy, auf dem sie
+  gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Spieler“. Eine PIN gilt nur auf dem Handy, auf dem sie
   festgelegt wurde.
 - Missionen öffnen im echten Spiel am 30.12., 31.12. und 1.1. jeweils um Mitternacht. Eine offene Mission verschwindet nach
-  45 Sekunden sowie beim Verlassen der App oder des Tabs.
+  45 Sekunden sowie beim Verlassen der App.
+
+## Avatare einsetzen
+
+Sechs quadratische Bilder (am besten 512 × 512 px) als `assets/avatars/1.png` bis `6.png` ablegen und in
+`src/ui/avatars.ts` eintragen. Sie erscheinen dann überall in der App.
 
 ## Entwicklung
 
@@ -94,11 +102,13 @@ npm run typecheck  # TypeScript
 
 | Pfad | Inhalt |
 |---|---|
-| `src/game/content.ts` | Missionen, Reisetage, Challenges, Regeln |
+| `src/game/content.ts` | Missionen, Reisetage, Punkte, Regeln |
+| `src/game/plan.ts` | Ablauf: welche Challenge an welchem Tag, Schritte, Anleitung, Sidequests |
+| `src/ui/avatars.ts` | Avatare der Spieler |
 | `src/game/game.ts` | Spiellogik (reine Funktionen) |
 | `src/store.tsx` | Zustand und Speichern |
 | `src/app/` | Bildschirme (Expo Router) |
-| `src/ui/` | Farben, Schrift, Bausteine |
+| `src/ui/` | Farben, Textstile, Bausteine, roter Faden |
 | `scripts/make-icon.js` | erzeugt Icon und Startbild |
 
 `react-native-worklets`, `-reanimated` und `-gesture-handler` nutzt die App nicht selbst. Expo Router zieht sie

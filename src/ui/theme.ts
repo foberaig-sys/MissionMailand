@@ -1,44 +1,48 @@
 import { useColorScheme, type TextStyle } from 'react-native';
 
-// Farben der Website: Mailänder Straßenbahngelb, warmes Schwarz, Fahrscheinrot.
+// Flächen und Schrift folgen den iOS-Systemfarben. Zwei Markenfarben mit fester Bedeutung:
+// Rot = der rote Faden (und Links), Gelb = hier geht es weiter.
 const light = {
+  background: '#F2F2F7',
+  card: '#FFFFFF',
+  text: '#000000',
+  secondary: '#6C6C70',
+  separator: 'rgba(60, 60, 67, 0.2)',
+  fill: 'rgba(120, 120, 128, 0.16)',
+  thread: '#C4261D',
+  track: '#EFC4C0',
   sun: '#F7C51E',
   onSun: '#1D1608',
-  background: '#FFFFFF',
-  card: '#F7F3E8',
-  text: '#1D1608',
-  secondary: '#6B604A',
-  line: '#D9D2C0',
-  red: '#B8201A',
 };
 
 const dark: typeof light = {
-  sun: '#E0AE0C',
+  background: '#000000',
+  card: '#1C1C1E',
+  text: '#FFFFFF',
+  secondary: '#98989F',
+  separator: 'rgba(84, 84, 88, 0.65)',
+  fill: 'rgba(118, 118, 128, 0.28)',
+  thread: '#FF6B5E',
+  track: '#5E2A26',
+  sun: '#F7C51E',
   onSun: '#1D1608',
-  background: '#1B1710',
-  card: '#2A241A',
-  text: '#F8EFD9',
-  secondary: '#B8AC92',
-  line: '#4A4231',
-  red: '#FF8A78',
 };
 
 export type Theme = typeof light;
 
 export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
 
-/** Der Fahrschein ist Papier und bleibt auch im Dunkelmodus hell. */
-export const PAPER = { background: '#FFFAF0', text: '#1D1608', red: '#B8201A' };
-
-const bold = 'Archivo_700Bold';
-const heavy = 'Archivo_800ExtraBold';
-
+/** iOS-Textstile (San Francisco). Größen wachsen mit der Schriftgröße aus den Einstellungen. */
 export const type = {
-  title: { fontFamily: heavy, fontSize: 36, lineHeight: 40, letterSpacing: -0.6 },
-  heading: { fontFamily: heavy, fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
-  mission: { fontFamily: bold, fontSize: 24, lineHeight: 31 },
-  strong: { fontFamily: bold, fontSize: 17, lineHeight: 23 },
-  score: { fontFamily: heavy, fontSize: 30, lineHeight: 34, fontVariant: ['tabular-nums'] },
-  body: { fontSize: 17, lineHeight: 24 },
-  small: { fontSize: 14, lineHeight: 20 },
+  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: -0.4 },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.36 },
+  title2: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.26 },
+  headline: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.43 },
+  body: { fontSize: 17, lineHeight: 22, letterSpacing: -0.43 },
+  subhead: { fontSize: 15, lineHeight: 20, letterSpacing: -0.23 },
+  footnote: { fontSize: 13, lineHeight: 18, letterSpacing: -0.08 },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  number: { fontSize: 22, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
+
+export const GUTTER = 16;

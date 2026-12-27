@@ -3,7 +3,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type P
 import { AppState } from 'react-native';
 
 import * as game from './game/game';
-import type { GameState } from './game/game';
+import type { GameState, StepResult } from './game/game';
+import { completeStep, undoStep, type Step } from './game/plan';
 
 const KEY = 'mission-mailand-1';
 
@@ -12,8 +13,10 @@ type Store = {
   /** Speichern ist fehlgeschlagen: Stand nur im Arbeitsspeicher. */
   saveFailed: boolean;
   setName: (player: number, name: string) => void;
-  addEntry: (player: number, event: string) => void;
+  addEntry: (player: number, event: string, day: number) => void;
   removeEntry: (id: string) => void;
+  completeStep: (step: Step, result: StepResult) => void;
+  undoStep: (id: string) => void;
   swap: (player: number, day: number) => void;
   setPin: (player: number, pin: string) => void;
   /** Prüft die PIN und zählt Fehlversuche mit. */
@@ -80,12 +83,14 @@ export function GameProvider({ children }: PropsWithChildren) {
       saveFailed,
       setName: (player, name) =>
         update((s) => ({ ...s, names: s.names.map((n, i) => (i === player ? name : n)) })),
-      addEntry: (player, event) =>
+      addEntry: (player, event, day) =>
         update((s) => ({
           ...s,
-          log: [...s.log, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, player, event }],
+          log: [...s.log, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, player, event, day }],
         })),
       removeEntry: (id) => update((s) => ({ ...s, log: s.log.filter((x) => x.id !== id) })),
+      completeStep: (step, result) => update((s) => completeStep(s, step, result)),
+      undoStep: (id) => update((s) => undoStep(s, id)),
       swap: (player, day) =>
         update((s) => (s.swaps[player] === undefined ? { ...s, swaps: { ...s.swaps, [player]: day } } : s)),
       setPin: (player, pin) => update((s) => game.setPin(s, player, pin)),
@@ -98,7 +103,7 @@ export function GameProvider({ children }: PropsWithChildren) {
         const now = Date.now();
         update((s) => game.forgetPin(s, player, now));
       },
-      reset: () => update((s) => ({ ...s, log: [], swaps: {} })),
+      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {} })),
     };
   }, [state, saveFailed]);
 

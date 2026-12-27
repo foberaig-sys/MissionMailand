@@ -38,11 +38,12 @@ export const REPLACEMENTS: readonly string[] = [
   'Bring jemanden dazu, ein Kinderlied zu summen.',
 ];
 
-/** Reisetage. Die Mission öffnet um Mitternacht Ortszeit des Handys. */
+/** Reisetage. Jeder öffnet um Mitternacht Ortszeit des Handys. */
 export const DAYS: readonly { label: string; opens: Date }[] = [
   { label: '30.12.', opens: new Date(2026, 11, 30) },
   { label: '31.12.', opens: new Date(2026, 11, 31) },
   { label: '1.1.', opens: new Date(2027, 0, 1) },
+  { label: '2.1.', opens: new Date(2027, 0, 2) },
 ];
 
 /** Bis hierhin läuft der Testmodus, danach das echte Spiel. */
@@ -91,6 +92,6 @@ export const RULES: readonly { title: string; points?: string; text: string }[] 
   { title: 'Verfluchtes Objekt', points: '−1', text: 'Wer es beim Abendessen hat, verliert 1 Punkt. Zu Silvester um Mitternacht sind es 2.' },
   { title: 'Verbotenes Wort', points: '−1', text: 'Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
   { title: 'Falsche Stadtführung', points: '+3, +2, +1', text: 'Geheime Abstimmung über die besten drei Führungen, nicht für sich selbst.' },
-  { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten laufen nur zum Spaß und ändern nichts am Punktestand.' },
+  { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten findet ihr unter „Sidequests“. Sie laufen nur zum Spaß und ändern nichts am Punktestand.' },
   { title: 'Finale am 2. Jänner', text: 'Bei Gleichstand entscheidet ein Fremder, wer sympathischer wirkt. Der Letzte nimmt das verfluchte Objekt mit nach Hause.' },
 ];

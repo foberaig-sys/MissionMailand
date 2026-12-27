@@ -1,189 +1,147 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DAYS } from '../../game/content';
-import { currentDay, isOpen, missionFor, playerName, pointsLabel } from '../../game/game';
+import { currentDay, dayScore, isOpen, PLAYER_COUNT, playerName, signed } from '../../game/game';
+import { dayProgress, nextStep, PLAN, type Guide } from '../../game/plan';
 import { useGame } from '../../store';
-import { Button, Picker, Screen } from '../../ui/components';
-import { confirm } from '../../ui/confirm';
+import { Avatar } from '../../ui/Avatar';
+import { useNow } from '../../ui/clock';
+import { Card, Footnote, Points, Row, SectionTitle } from '../../ui/components';
 import { haptic } from '../../ui/haptics';
-import { PAPER, type, useTheme } from '../../ui/theme';
-import { PinSheet } from '../../ui/PinSheet';
-import { Ticket } from '../../ui/Ticket';
+import { NextStep } from '../../ui/NextStep';
+import { GUTTER, type, useTheme } from '../../ui/theme';
+import { ChallengeLine, DayLine } from '../../ui/Thread';
 
-/** So lange bleibt eine offene Mission sichtbar. */
-const HIDE_AFTER_MS = 45_000;
-
-export default function MissionScreen() {
-  const { state, swap, setPin } = useGame();
-  const testing = state.phase === 'test';
+/** Erste Seite: roter Faden durch die Tage, nächster Schritt und je Tag eine Seite zum Wischen. */
+export default function TripScreen() {
+  const { state } = useGame();
   const theme = useTheme();
-  const [now, setNow] = useState(() => new Date());
-  const today = currentDay(now);
-  const [day, setDay] = useState(today);
-  const [player, setPlayer] = useState(-1);
-  const [open, setOpen] = useState(false);
-  const [askPin, setAskPin] = useState(false);
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const now = useNow();
 
-  const hide = useCallback(() => {
-    setOpen(false);
-    setAskPin(false);
-    setPlayer(-1);
-  }, []);
+  const guide = nextStep(state, now);
+  const playing =
+    guide.status === 'step' ? guide.step.day : guide.status === 'wait' ? guide.day - 1 : state.phase === 'test' ? DAYS.length - 1 : currentDay(now);
 
-  // Um Mitternacht springt die Auswahl auf den neuen Tag.
+  const [selected, setSelected] = useState(playing);
+  const pager = useRef<ScrollViewInstance>(null);
+  const [start] = useState({ x: playing * width, y: 0 });
+  const [offset] = useState(() => new Animated.Value(start.x));
+
+  const show = useCallback(
+    async (day: number) => {
+      const reduceMotion = await AccessibilityInfo.isReduceMotionEnabled();
+      pager.current?.scrollTo({ x: day * width, animated: !reduceMotion });
+    },
+    [width],
+  );
+
+  // Beginnt ein neuer Spieltag, blättert die App von selbst dorthin, aber erst, wenn die Seite wieder zu sehen ist.
+  const focused = useIsFocused();
+  const shown = useRef<number | null>(null);
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-  useEffect(() => {
-    setDay(today);
-    hide();
-  }, [today, testing, hide]);
-
-  // Beim Verlassen der App sofort verdecken, damit die Mission nicht im App-Umschalter steht.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (status) => {
-      if (status === 'active') setNow(new Date());
-      else hide();
-    });
-    return () => sub.remove();
-  }, [hide]);
-  // Ebenso beim Wechsel auf einen anderen Tab.
-  useFocusEffect(useCallback(() => hide, [hide]));
-
-  useEffect(() => {
-    if (!open) return;
-    const timer = setTimeout(hide, HIDE_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [open, hide]);
-
-  const text = { color: PAPER.text };
-
-  function renderTicket() {
-    if (player < 0) {
-      return (
-        <>
-          <Text style={[type.mission, text]}>Wer steigt ein?</Text>
-          <Text style={[type.body, text, styles.gap]}>Tippe oben auf deinen Namen.</Text>
-        </>
-      );
-    }
-    if (!isOpen(state, day, now)) {
-      return (
-        <>
-          <Text style={[type.mission, text]}>Noch gesperrt</Text>
-          <Text style={[type.body, text, styles.gap]}>Diese Mission öffnet am {DAYS[day].label} um Mitternacht.</Text>
-        </>
-      );
-    }
-    if (!open) {
-      return (
-        <>
-          <Text style={[type.mission, text]}>Nur für {playerName(state, player)}</Text>
-          <Text style={[type.body, text, styles.gap]}>
-            {state.pins[player] === undefined
-              ? 'Beim ersten Mal legst du eine PIN fest. Danach öffnen sich deine Missionen auf diesem Handy nur noch damit.'
-              : 'Schaut dir gerade niemand über die Schulter?'}
-          </Text>
-          <Button
-            label="Mission öffnen"
-            color={theme.onSun}
-            style={styles.gap}
-            onPress={() => setAskPin(true)}
-          />
-        </>
-      );
-    }
-    const mission = missionFor(state, player, day);
-    return (
-      <>
-        <Text style={[type.strong, { color: PAPER.red }]}>
-          {pointsLabel(mission.points)}
-          {mission.swapped ? ', getauscht' : ''}
-        </Text>
-        <Text style={[type.mission, text, { marginTop: 6 }]}>{mission.text}</Text>
-        <View style={[styles.actions, styles.gap]}>
-          <Button label="Verstecken" color={theme.onSun} onPress={hide} />
-          {state.swaps[player] === undefined && (
-            <Button
-              label="Tauschen"
-              color={theme.onSun}
-              kind="outline"
-              onPress={() =>
-                confirm(
-                  'Mission tauschen?',
-                  'Das geht nur einmal pro Reise. Die Ersatzmission zählt 1 Punkt.',
-                  'Tauschen',
-                  () => swap(player, day),
-                )
-              }
-            />
-          )}
-        </View>
-      </>
-    );
-  }
+    if (!focused || shown.current === playing) return;
+    shown.current = playing;
+    void show(playing);
+  }, [focused, playing, show]);
 
   return (
-    <Screen title="Mission Mailand" sun>
-      <Text style={[type.body, { color: theme.onSun, marginBottom: 14 }]}>
-        Wähle Tag und Namen, nimm das Handy zu dir und öffne deinen Fahrschein allein.
-      </Text>
-      {testing && (
-        <View style={[styles.test, { borderColor: theme.onSun }]}>
-          <Text style={[type.strong, { color: theme.onSun }]}>Testmodus</Text>
-          <Text style={[type.small, { color: theme.onSun }]}>
-            Alle Tage sind offen und zeigen Testmissionen. Am {DAYS[0].label} um Mitternacht startet das echte Spiel. Punkte,
-            Tausche und PINs aus dem Test werden dann gelöscht, die Namen bleiben.
-          </Text>
-        </View>
-      )}
-      <Picker
-        label="Tag"
-        columns={3}
-        color={theme.onSun}
-        options={DAYS.map((d) => d.label)}
-        value={day}
-        onChange={(i) => {
+    <View style={{ flex: 1, backgroundColor: theme.background, paddingTop: insets.top + 4 }}>
+      <DayLine
+        selected={selected}
+        current={playing}
+        scroll={Animated.divide(offset, width)}
+        onSelect={(day) => {
           haptic.select();
-          hide();
-          setDay(i);
+          void show(day);
         }}
       />
       <View style={{ height: 12 }} />
-      <Picker
-        label="Name"
-        columns={2}
-        color={theme.onSun}
-        options={state.names.map((_, i) => playerName(state, i))}
-        value={player}
-        onChange={(i) => {
-          haptic.select();
-          setOpen(false);
-          setPlayer(i);
-        }}
+      <NextStep
+        guide={guide}
+        onPress={() =>
+          guide.status === 'step' &&
+          router.push({ pathname: '/challenge', params: { day: guide.step.day, kind: guide.step.kind, step: guide.step.id } })
+        }
       />
-      <Ticket behind={theme.sun}>{renderTicket()}</Ticket>
-      {askPin && player >= 0 && (
-        <PinSheet
-          player={player}
-          onCancel={() => setAskPin(false)}
-          onUnlock={(newPin) => {
-            if (newPin) setPin(player, newPin);
-            haptic.open();
-            setAskPin(false);
-            setOpen(true);
-          }}
-        />
+      <Animated.ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        contentOffset={start}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: offset } } }], {
+          useNativeDriver: Platform.OS !== 'web',
+          listener: (e: { nativeEvent: { contentOffset: { x: number } } }) => {
+            const page = Math.round(e.nativeEvent.contentOffset.x / width);
+            setSelected(Math.max(0, Math.min(DAYS.length - 1, page)));
+          },
+        })}
+        style={{ flex: 1 }}>
+        {DAYS.map((_, day) => (
+          <DayPage key={day} day={day} width={width} guide={guide} now={now} bottom={insets.bottom + 80} />
+        ))}
+      </Animated.ScrollView>
+    </View>
+  );
+}
+
+function DayPage({ day, width, guide, now, bottom }: { day: number; width: number; guide: Guide; now: Date; bottom: number }) {
+  const { state } = useGame();
+  const theme = useTheme();
+  const { done, total } = dayProgress(state, day);
+  const open = isOpen(state, day, now);
+  const count = PLAN[day].length;
+
+  const scores = Array.from({ length: PLAYER_COUNT }, (_, player) => ({ player, points: dayScore(state.log, player, day) })).sort(
+    (a, b) => b.points - a.points || a.player - b.player,
+  );
+
+  return (
+    <ScrollView style={{ width }} contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, { paddingBottom: bottom }]}>
+      <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
+        {DAYS[day].opens.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' })}
+      </Text>
+      <Text style={[type.subhead, { color: theme.secondary }]}>
+        Tag {day + 1} von {DAYS.length} · {count} {count === 1 ? 'Challenge' : 'Challenges'}
+        {open ? ` · ${done} von ${total} Schritten` : ' · öffnet um Mitternacht'}
+      </Text>
+
+      <View style={{ height: 14 }} />
+      <ChallengeLine
+        day={day}
+        current={guide.status === 'step' && guide.step.day === day ? guide.step.kind : undefined}
+        onPress={(kind) => router.push({ pathname: '/challenge', params: { day, kind } })}
+      />
+
+      <SectionTitle>Punkte an diesem Tag</SectionTitle>
+      <Card inset={64}>
+        {scores.map(({ player, points }) => (
+          <Row
+            key={player}
+            title={playerName(state, player)}
+            leading={<Avatar player={player} size={36} />}
+            trailing={<Points value={signed(points)} muted={points === 0} />}
+            onPress={() => router.push({ pathname: '/players/[id]', params: { id: player } })}
+          />
+        ))}
+      </Card>
+      {state.phase === 'test' && (
+        <Footnote>
+          Testmodus: Alle Tage sind offen und zeigen Testmissionen. Am {DAYS[0].label} um Mitternacht startet das echte Spiel. Punkte,
+          Fortschritt und PINs aus dem Test werden dann gelöscht, die Namen bleiben.
+        </Footnote>
       )}
-    </Screen>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { marginTop: 12 },
-  test: { borderWidth: 2, borderStyle: 'dashed', borderRadius: 10, padding: 12, marginBottom: 16 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  page: { paddingHorizontal: GUTTER, paddingTop: 20 },
 });

@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { PIN_LENGTH, pinLockLeft, playerName } from '../game/game';
 import { useGame } from '../store';
+import { Avatar } from './Avatar';
 import { confirm } from './confirm';
 import { haptic } from './haptics';
 import { type, useTheme } from './theme';
@@ -75,6 +76,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
       <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
           <ScrollView contentContainerStyle={styles.content}>
+            <Avatar player={player} size={72} />
             <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
               {title}
             </Text>
@@ -87,7 +89,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                 />
               ))}
             </View>
-            <Text accessibilityLiveRegion="polite" style={[type.small, styles.error, { color: theme.red }]}>
+            <Text accessibilityLiveRegion="polite" style={[type.footnote, styles.error, { color: theme.thread }]}>
               {locked ? `Zu viele Versuche. Warte ${Math.ceil(lockLeft / 1000)} Sekunden.` : error}
             </Text>
             <View style={[styles.keys, locked && { opacity: 0.35 }]}>
@@ -100,7 +102,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                     disabled={locked}
                     onPress={() => press(key)}
                     style={({ pressed }) => [styles.key, { backgroundColor: pressed ? theme.sun : theme.card }]}>
-                    <Text style={[type.score, { color: theme.text }]}>{key}</Text>
+                    <Text style={[type.title, { color: theme.text }]}>{key}</Text>
                   </Pressable>
                 ) : (
                   <View key={i} style={styles.key} />
@@ -109,7 +111,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
             </View>
             <View style={styles.links}>
               <Pressable accessibilityRole="button" onPress={onCancel} style={styles.link}>
-                <Text style={[type.strong, { color: theme.text }]}>Abbrechen</Text>
+                <Text style={[type.headline, { color: theme.text }]}>Abbrechen</Text>
               </Pressable>
               {hasPin && (
                 <Pressable
@@ -118,7 +120,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                   onPress={() =>
                     confirm(
                       `PIN von ${name} löschen?`,
-                      'Danach lässt sich eine neue festlegen. Im Tab „Namen“ sehen alle, wann sie gelöscht wurde.',
+                      'Danach lässt sich eine neue festlegen. Im Tab „Spieler“ sehen alle, wann sie gelöscht wurde.',
                       'Löschen',
                       () => {
                         forgetPin(player);
@@ -127,7 +129,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                       },
                     )
                   }>
-                  <Text style={[type.strong, { color: theme.red }]}>PIN vergessen?</Text>
+                  <Text style={[type.headline, { color: theme.thread }]}>PIN vergessen?</Text>
                 </Pressable>
               )}
             </View>
@@ -145,7 +147,7 @@ const styles = StyleSheet.create({
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2 },
   error: { minHeight: 20, textAlign: 'center' },
   keys: { flexDirection: 'row', flexWrap: 'wrap', width: 276, gap: 18 },
-  key: { width: 80, height: 72, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  key: { width: 78, height: 78, borderRadius: 39, alignItems: 'center', justifyContent: 'center' },
   links: { flexDirection: 'row', gap: 28, marginTop: 8 },
   link: { minHeight: 44, justifyContent: 'center' },
 });

@@ -24,15 +24,6 @@
           "image": "./assets/splash.png",
           "imageWidth": 220
         }
-      ],
-      [
-        "expo-font",
-        {
-          "fonts": [
-            "node_modules/@expo-google-fonts/archivo/700Bold/Archivo_700Bold.ttf",
-            "node_modules/@expo-google-fonts/archivo/800ExtraBold/Archivo_800ExtraBold.ttf"
-          ]
-        }
       ]
     ]
   }
