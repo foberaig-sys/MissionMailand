@@ -45,17 +45,26 @@ export const DAYS: readonly { label: string; opens: Date }[] = [
   { label: '1.1.', opens: new Date(2027, 0, 1) },
 ];
 
-export type CategoryId = 'mission' | 'expose' | 'object' | 'word' | 'tour' | 'who' | 'wisdom';
+/** Bis hierhin läuft der Testmodus, danach das echte Spiel. */
+export const GAME_START = DAYS[0].opens;
 
-/** Challenges mit Obergrenze über die ganze Reise (gilt im Plus wie im Minus). */
-export const CATEGORIES: readonly { id: CategoryId; name: string; title: string; cap: number }[] = [
-  { id: 'mission', name: 'Missionen', title: 'Geheimmission', cap: 4 },
-  { id: 'expose', name: 'Enttarnen', title: 'Enttarnen', cap: 3 },
-  { id: 'object', name: 'Objekt', title: 'Verfluchtes Objekt', cap: 3 },
-  { id: 'word', name: 'Wort', title: 'Verbotenes Wort', cap: 3 },
-  { id: 'tour', name: 'Stadtführung', title: 'Falsche Stadtführung', cap: 3 },
-  { id: 'who', name: 'Wer von uns', title: 'Wer von uns', cap: 3 },
-  { id: 'wisdom', name: 'Weisheit', title: 'Lebensweisheit', cap: 3 },
+/** Platzhalter im Testmodus, je Schwierigkeit. Verraten nichts über die echten Missionen. */
+export const TEST_MISSIONS: readonly string[] = [
+  'Testmission, leicht: Sag einmal laut „Test“.',
+  'Testmission, mittel: Bring jemanden dazu, dich zu fragen, was du da am Handy machst.',
+  'Testmission, schwer: Bring zwei Leute dazu, diese App zu loben, ohne dass du sie vorher erwähnst. Der Text ist absichtlich etwas länger.',
+];
+export const TEST_REPLACEMENT = 'Test-Ersatzmission: Zähl leise bis drei.';
+
+export type CategoryId = 'mission' | 'expose' | 'object' | 'word' | 'tour';
+
+/** Challenges mit höchstem Plus und höchstem Minus pro Person über die ganze Reise. */
+export const CATEGORIES: readonly { id: CategoryId; name: string; title: string; max: number; min: number }[] = [
+  { id: 'mission', name: 'Missionen', title: 'Geheimmission', max: 4, min: 0 },
+  { id: 'expose', name: 'Enttarnen', title: 'Enttarnen', max: 3, min: -3 },
+  { id: 'object', name: 'Objekt', title: 'Verfluchtes Objekt', max: 0, min: -3 },
+  { id: 'word', name: 'Wort', title: 'Verbotenes Wort', max: 0, min: -3 },
+  { id: 'tour', name: 'Stadtführung', title: 'Falsche Stadtführung', max: 3, min: 0 },
 ];
 
 export type ScoreEvent = { id: string; category: CategoryId; label: string; points: number };
@@ -68,28 +77,20 @@ export const EVENTS: readonly ScoreEvent[] = [
   { id: 'expose-wrong', category: 'expose', label: 'Falsche Anschuldigung', points: -1 },
   { id: 'object-dinner', category: 'object', label: 'Beim Abendessen', points: -1 },
   { id: 'object-midnight', category: 'object', label: 'Um Mitternacht', points: -2 },
-  { id: 'word-least', category: 'word', label: 'Wenigste Verstöße', points: 1 },
   { id: 'word-most', category: 'word', label: 'Meiste Verstöße', points: -1 },
   { id: 'tour-1', category: 'tour', label: '1. Platz', points: 3 },
   { id: 'tour-2', category: 'tour', label: '2. Platz', points: 2 },
   { id: 'tour-3', category: 'tour', label: '3. Platz', points: 1 },
-  { id: 'who-1', category: 'who', label: '1. Platz', points: 3 },
-  { id: 'who-2', category: 'who', label: '2. Platz', points: 2 },
-  { id: 'who-3', category: 'who', label: '3. Platz', points: 1 },
-  { id: 'wisdom-1', category: 'wisdom', label: '1. Platz', points: 3 },
-  { id: 'wisdom-2', category: 'wisdom', label: '2. Platz', points: 2 },
-  { id: 'wisdom-3', category: 'wisdom', label: '3. Platz', points: 1 },
 ];
 
 export const RULES: readonly { title: string; points?: string; text: string }[] = [
-  { title: 'Die Obergrenze', text: 'Jede Challenge zählt über die ganze Reise höchstens 3 Punkte, im Plus wie im Minus. Nur die Geheimmissionen zählen bis zu 4. Die App rechnet das selbst.' },
+  { title: 'Das Maximum pro Challenge', text: 'Pro Person zählt jede Challenge über die ganze Reise nur bis zu einem Maximum: Missionen bis +4, Enttarnen bis +3 oder −3, Stadtführung bis +3, Objekt und Wort bis −3. Beispiel: Wer fünf Leute enttarnt, bekommt trotzdem nur 3 Punkte. Die App rechnet das selbst.' },
   { title: 'Geheimmission', points: '+1, schwere +2', text: 'Zeit bis zum Abendessen. Jeder bekommt über die Reise je eine leichte, mittlere und schwere. Wer enttarnt wird, bekommt für die Mission nichts.' },
   { title: 'Enttarnen', points: '+1 oder −1', text: 'Wer eine Mission aufdeckt, bekommt immer 1 Punkt, egal wie schwer sie war. Dafür muss er grob sagen, was der andere tun sollte. Jeder hat 2 Anschuldigungen pro Tag, eine falsche kostet 1 Punkt.' },
   { title: 'Mission tauschen', text: 'Einmal pro Reise. Die Ersatzmission zählt immer 1 Punkt.' },
   { title: 'Verfluchtes Objekt', points: '−1', text: 'Wer es beim Abendessen hat, verliert 1 Punkt. Zu Silvester um Mitternacht sind es 2.' },
-  { title: 'Verbotenes Wort', points: '+1 oder −1', text: 'Die wenigsten Verstöße des Tages bringen 1 Punkt, die meisten kosten 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen.' },
+  { title: 'Verbotenes Wort', points: '−1', text: 'Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
   { title: 'Falsche Stadtführung', points: '+3, +2, +1', text: 'Geheime Abstimmung über die besten drei Führungen, nicht für sich selbst.' },
-  { title: 'Wer von uns', points: '+3, +2, +1', text: 'Vor jeder Frage tippt jeder verdeckt, auf wen der Passant zeigt. Nach allen Interviews bekommen die drei besten Tipper Punkte.' },
-  { title: 'Lebensweisheit', points: '+3, +2, +1', text: 'Ihr stimmt über die drei besten Ratschläge ab, nicht für den eigenen. Pro Person zählt nur der beste.' },
+  { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten laufen nur zum Spaß und ändern nichts am Punktestand.' },
   { title: 'Finale am 2. Jänner', text: 'Bei Gleichstand entscheidet ein Fremder, wer sympathischer wirkt. Der Letzte nimmt das verfluchte Objekt mit nach Hause.' },
 ];

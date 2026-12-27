@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
 
-import { emptyState, parseState, type GameState } from './game/game';
+import * as game from './game/game';
+import type { GameState } from './game/game';
 
 const KEY = 'mission-mailand-1';
 
@@ -13,6 +15,10 @@ type Store = {
   addEntry: (player: number, event: string) => void;
   removeEntry: (id: string) => void;
   swap: (player: number, day: number) => void;
+  setPin: (player: number, pin: string) => void;
+  /** Prüft die PIN und zählt Fehlversuche mit. */
+  checkPin: (player: number, pin: string) => boolean;
+  forgetPin: (player: number) => void;
   reset: () => void;
 };
 
@@ -32,9 +38,9 @@ export function GameProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then(parseState, () => {
+      .then((raw) => game.parseState(raw, new Date()), () => {
         setSaveFailed(true);
-        return emptyState();
+        return game.emptyState();
       })
       .then((initial) => {
         loaded.current = initial;
@@ -49,6 +55,22 @@ export function GameProvider({ children }: PropsWithChildren) {
       () => setSaveFailed(true),
     );
   }, [state]);
+
+  // Zum Reisebeginn endet der Testmodus von selbst, auch wenn die App gerade offen ist.
+  const testing = state?.phase === 'test';
+  useEffect(() => {
+    if (!testing) return;
+    const check = () => {
+      if (game.gameHasStarted(new Date())) setState((s) => (s?.phase === 'test' ? game.startGame(s) : s));
+    };
+    check();
+    const timer = setInterval(check, 5_000);
+    const sub = AppState.addEventListener('change', check);
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [testing]);
 
   const store = useMemo<Store | null>(() => {
     if (!state) return null;
@@ -66,6 +88,16 @@ export function GameProvider({ children }: PropsWithChildren) {
       removeEntry: (id) => update((s) => ({ ...s, log: s.log.filter((x) => x.id !== id) })),
       swap: (player, day) =>
         update((s) => (s.swaps[player] === undefined ? { ...s, swaps: { ...s.swaps, [player]: day } } : s)),
+      setPin: (player, pin) => update((s) => game.setPin(s, player, pin)),
+      checkPin: (player, pin) => {
+        const now = Date.now();
+        update((s) => game.checkPin(s, player, pin, now).state);
+        return game.checkPin(state, player, pin, now).ok;
+      },
+      forgetPin: (player) => {
+        const now = Date.now();
+        update((s) => game.forgetPin(s, player, now));
+      },
       reset: () => update((s) => ({ ...s, log: [], swaps: {} })),
     };
   }, [state, saveFailed]);

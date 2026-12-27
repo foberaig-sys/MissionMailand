@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { playerName } from '../../game/game';
 import { useGame } from '../../store';
 import { Button, Screen } from '../../ui/components';
 import { confirm } from '../../ui/confirm';
@@ -37,9 +38,21 @@ export default function NamesScreen() {
         color={theme.red}
         style={{ marginTop: 24 }}
         onPress={() =>
-          confirm('Wirklich alles löschen?', 'Alle Punkte und Tausche sind dann weg. Die Namen bleiben.', 'Löschen', reset)
+          confirm('Wirklich alles löschen?', 'Alle Punkte und Tausche sind dann weg. Namen und PINs bleiben.', 'Löschen', reset)
         }
       />
+      {state.pinResets.length > 0 && (
+        <View style={{ marginTop: 28 }}>
+          <Text accessibilityRole="header" style={[type.heading, { color: theme.text }]}>
+            Gelöschte PINs
+          </Text>
+          {state.pinResets.map((reset) => (
+            <Text key={`${reset.player}-${reset.at}`} style={[type.body, { color: theme.text }]}>
+              {playerName(state, reset.player)}: {new Date(reset.at).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}
+            </Text>
+          ))}
+        </View>
+      )}
     </Screen>
   );
 }

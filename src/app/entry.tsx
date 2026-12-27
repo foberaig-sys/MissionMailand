@@ -28,7 +28,7 @@ export default function EntryScreen() {
     hint =
       effect === event.points
         ? `${playerName(state, player)} bekommt ${signed(effect)}.`
-        : `${category?.name} ist für ${playerName(state, player)} an der Grenze. Gezählt: ${signed(effect)} statt ${signed(event.points)}.`;
+        : `${category?.name} hat für ${playerName(state, player)} das Maximum erreicht. Gezählt: ${signed(effect)} statt ${signed(event.points)}.`;
   }
 
   const save = () => {

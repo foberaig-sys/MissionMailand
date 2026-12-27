@@ -9,5 +9,6 @@ function safely(run: () => Promise<void>) {
 export const haptic = {
   select: () => safely(() => Haptics.selectionAsync()),
   open: () => safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
+  error: () => safely(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
   success: () => safely(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
 };

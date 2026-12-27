@@ -23,7 +23,7 @@ export default function ScoreScreen() {
             <Text style={[type.small, { color: theme.secondary }]}>
               {scores
                 .filter((c) => c.points)
-                .map((c) => `${c.name} ${signed(c.points)}${c.capped ? ' (Grenze)' : ''}`)
+                .map((c) => `${c.name} ${signed(c.points)}${c.capped ? ' (Maximum)' : ''}`)
                 .join(', ') || 'Noch keine Punkte'}
             </Text>
           </View>

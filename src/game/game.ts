@@ -1,18 +1,55 @@
 // Spiellogik ohne React, damit sie sich einzeln testen lässt.
-import { CATEGORIES, DAYS, EVENTS, MISSIONS, REPLACEMENTS, type CategoryId, type ScoreEvent } from './content';
+import {
+  CATEGORIES,
+  DAYS,
+  EVENTS,
+  GAME_START,
+  MISSIONS,
+  REPLACEMENTS,
+  TEST_MISSIONS,
+  TEST_REPLACEMENT,
+  type CategoryId,
+  type ScoreEvent,
+} from './content';
 
 export const PLAYER_COUNT = 6;
+export const PIN_LENGTH = 4;
+/** Nach so vielen falschen PINs in Folge ist der Platz kurz gesperrt. */
+export const MAX_PIN_FAILS = 5;
+export const PIN_LOCK_MS = 60_000;
 
 export type LogEntry = { id: string; player: number; event: string };
 
+export type Phase = 'test' | 'real';
+
 export type GameState = {
+  /** Vor der Reise Testmissionen, ab GAME_START das echte Spiel. Wechselt nur in diese Richtung. */
+  phase: Phase;
   names: string[];
   log: LogEntry[];
   /** Platz → Tag, an dem getauscht wurde. */
   swaps: Record<number, number>;
+  /** Platz → PIN, die beim ersten Öffnen festgelegt wurde. */
+  pins: Record<number, string>;
+  pinFails: Record<number, { count: number; lockedUntil: number }>;
+  /** Für alle sichtbar, damit niemand heimlich eine fremde PIN löscht. */
+  pinResets: { player: number; at: number }[];
 };
 
-export const emptyState = (): GameState => ({ names: Array(PLAYER_COUNT).fill(''), log: [], swaps: {} });
+export const emptyState = (): GameState => ({
+  phase: 'test',
+  names: Array(PLAYER_COUNT).fill(''),
+  log: [],
+  swaps: {},
+  pins: {},
+  pinFails: {},
+  pinResets: [],
+});
+
+/** Startet das echte Spiel: Nur die Namen bleiben aus dem Test erhalten. */
+export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names });
+
+export const gameHasStarted = (now: Date) => now >= GAME_START;
 
 const eventById = new Map<string, ScoreEvent>(EVENTS.map((e) => [e.id, e]));
 
@@ -23,7 +60,7 @@ export function getEvent(id: string): ScoreEvent {
 }
 
 /** Macht aus gespeicherten Daten einen gültigen Zustand; Unbrauchbares fällt weg. */
-export function parseState(raw: string | null): GameState {
+export function parseState(raw: string | null, now: Date): GameState {
   const state = emptyState();
   if (!raw) return state;
   let data: unknown;
@@ -33,7 +70,9 @@ export function parseState(raw: string | null): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { names, log, swaps } = data as Record<string, unknown>;
+  const { phase, names, log, swaps, pins, pinFails, pinResets } = data as Record<string, unknown>;
+  // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
+  state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
     typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < count;
 
@@ -49,43 +88,91 @@ export function parseState(raw: string | null): GameState {
       if (isIndex(Number(player), PLAYER_COUNT) && isIndex(day, DAYS.length)) state.swaps[Number(player)] = day;
     }
   }
+  if (typeof pins === 'object' && pins !== null) {
+    for (const [player, pin] of Object.entries(pins)) {
+      if (isIndex(Number(player), PLAYER_COUNT) && isValidPin(pin)) state.pins[Number(player)] = pin;
+    }
+  }
+  if (typeof pinFails === 'object' && pinFails !== null) {
+    for (const [player, fails] of Object.entries(pinFails)) {
+      if (isIndex(Number(player), PLAYER_COUNT) && typeof fails?.count === 'number' && typeof fails.lockedUntil === 'number') {
+        state.pinFails[Number(player)] = { count: fails.count, lockedUntil: fails.lockedUntil };
+      }
+    }
+  }
+  if (Array.isArray(pinResets)) {
+    state.pinResets = pinResets.filter((x) => !!x && isIndex(x.player, PLAYER_COUNT) && typeof x.at === 'number');
+  }
   return state;
 }
 
 export const playerName = (state: GameState, player: number) =>
   state.names[player]?.trim() || `Person ${player + 1}`;
 
-export const isOpen = (day: number, now: Date) => now >= DAYS[day].opens;
+export const isValidPin = (pin: unknown): pin is string => typeof pin === 'string' && /^\d{4}$/.test(pin);
+
+/** Legt die PIN beim ersten Öffnen fest. Eine vorhandene wird nie überschrieben. */
+export const setPin = (state: GameState, player: number, pin: string): GameState =>
+  state.pins[player] === undefined && isValidPin(pin) ? { ...state, pins: { ...state.pins, [player]: pin } } : state;
+
+/** Verbleibende Sperre in Millisekunden, 0 = nicht gesperrt. Zurückgestellte Uhren sperren nie länger als vorgesehen. */
+export function pinLockLeft(state: GameState, player: number, now: number): number {
+  const left = (state.pinFails[player]?.lockedUntil ?? 0) - now;
+  return Math.max(0, Math.min(PIN_LOCK_MS, left));
+}
+
+export function checkPin(state: GameState, player: number, pin: string, now: number): { ok: boolean; state: GameState } {
+  if (pinLockLeft(state, player, now) > 0) return { ok: false, state };
+  const { [player]: previous, ...others } = state.pinFails;
+  if (state.pins[player] === pin) return { ok: true, state: previous ? { ...state, pinFails: others } : state };
+  const count = (previous?.count ?? 0) + 1;
+  const fails = count >= MAX_PIN_FAILS ? { count: 0, lockedUntil: now + PIN_LOCK_MS } : { count, lockedUntil: 0 };
+  return { ok: false, state: { ...state, pinFails: { ...others, [player]: fails } } };
+}
+
+export function forgetPin(state: GameState, player: number, now: number): GameState {
+  const { [player]: _pin, ...pins } = state.pins;
+  const { [player]: _fails, ...pinFails } = state.pinFails;
+  return { ...state, pins, pinFails, pinResets: [...state.pinResets, { player, at: now }] };
+}
+
+const dayReached = (day: number, now: Date) => now >= DAYS[day].opens;
+
+/** Im Testmodus sind alle Tage offen. */
+export const isOpen = (state: GameState, day: number, now: Date) => state.phase === 'test' || dayReached(day, now);
 
 /** Letzter bereits geöffneter Tag; vor der Reise der erste. */
-export const currentDay = (now: Date) => DAYS.reduce((found, _, i) => (isOpen(i, now) ? i : found), 0);
+export const currentDay = (now: Date) => DAYS.reduce((found, _, i) => (dayReached(i, now) ? i : found), 0);
 
 export type Mission = { text: string; points: number; swapped: boolean };
 
 /** Jeder Platz bekommt über die drei Tage je eine leichte, mittlere und schwere Mission. */
 export function missionFor(state: GameState, player: number, day: number): Mission {
-  if (state.swaps[player] === day) return { text: REPLACEMENTS[player], points: 1, swapped: true };
+  const test = state.phase === 'test';
+  if (state.swaps[player] === day) {
+    return { text: test ? TEST_REPLACEMENT : REPLACEMENTS[player], points: 1, swapped: true };
+  }
   const level = (player + day) % 3;
-  return { text: MISSIONS[level][player], points: level === 2 ? 2 : 1, swapped: false };
+  return { text: test ? TEST_MISSIONS[level] : MISSIONS[level][player], points: level === 2 ? 2 : 1, swapped: false };
 }
 
 export type CategoryScore = { id: CategoryId; name: string; points: number; capped: boolean };
 
 export function categoryScores(log: LogEntry[], player: number): CategoryScore[] {
-  return CATEGORIES.map(({ id, name, cap }) => {
+  return CATEGORIES.map(({ id, name, max, min }) => {
     const raw = log
       .filter((x) => x.player === player)
       .map((x) => getEvent(x.event))
       .filter((e) => e.category === id)
       .reduce((sum, e) => sum + e.points, 0);
-    return { id, name, points: Math.max(-cap, Math.min(cap, raw)), capped: Math.abs(raw) >= cap };
+    return { id, name, points: Math.max(min, Math.min(max, raw)), capped: (max > 0 && raw >= max) || (min < 0 && raw <= min) };
   });
 }
 
 export const totalScore = (log: LogEntry[], player: number) =>
   categoryScores(log, player).reduce((sum, c) => sum + c.points, 0);
 
-/** Wie viele Punkte ein Eintrag wegen der Obergrenze tatsächlich bringt. */
+/** Wie viele Punkte ein Eintrag wegen des Maximums tatsächlich bringt. */
 export const effectOf = (log: LogEntry[], player: number, event: string) =>
   totalScore([...log, { id: '', player, event }], player) - totalScore(log, player);
 

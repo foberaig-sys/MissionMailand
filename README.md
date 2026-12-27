@@ -46,6 +46,16 @@ Rückgängig machen: `git restore package.json package-lock.json && npm ci`.
 Die App läuft danach ohne Mac und ohne Kabel. Für jedes weitere iPhone die drei Schritte wiederholen.
 Mit dem Developer-Konto bleibt sie bis zu ein Jahr gültig.
 
+### Neue Version installieren
+
+```bash
+git pull
+npm ci
+npm run iphone
+```
+
+Namen, Punkte und PINs bleiben dabei erhalten.
+
 ### Im Simulator ansehen
 
 ```bash
@@ -67,7 +77,12 @@ Apple den ersten Build, das kann Tage dauern.
 
 - Auf jedem iPhone die Namen in **derselben Reihenfolge** eintragen: Die Missionen hängen am Platz.
 - Die Punkte werden nicht zwischen den Handys abgeglichen. Eine Person führt den Punktestand.
-- Missionen öffnen am 30.12., 31.12. und 1.1. jeweils um Mitternacht. Eine offene Mission verschwindet nach
+- **Testmodus:** Bis zum 30.12. um Mitternacht sind alle Tage offen und zeigen Testmissionen. Dann startet das
+  echte Spiel von selbst und löscht Punkte, Tausche und PINs aus dem Test. Die Namen bleiben.
+- **PIN:** Beim ersten Öffnen legt jede Person 4 Ziffern fest. Nach 5 falschen Versuchen ist der Platz 1 Minute
+  gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Namen“. Eine PIN gilt nur auf dem Handy, auf dem sie
+  festgelegt wurde.
+- Missionen öffnen im echten Spiel am 30.12., 31.12. und 1.1. jeweils um Mitternacht. Eine offene Mission verschwindet nach
   45 Sekunden sowie beim Verlassen der App oder des Tabs.
 
 ## Entwicklung
