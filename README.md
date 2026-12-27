@@ -27,6 +27,9 @@ Die App braucht kein Internet und kein Konto; alle Daten bleiben auf dem jeweili
    npm ci
    ```
 
+`npm audit fix --force` hier nie ausführen: Das setzt Expo auf eine alte, unpassende Version zurück.
+Rückgängig machen: `git restore package.json package-lock.json && npm ci`.
+
 ### iPhone installieren
 
 1. iPhone per Kabel anschließen, entsperren und **Diesem Computer vertrauen** bestätigen.
@@ -82,5 +85,8 @@ npm run typecheck  # TypeScript
 | `src/app/` | Bildschirme (Expo Router) |
 | `src/ui/` | Farben, Schrift, Bausteine |
 | `scripts/make-icon.js` | erzeugt Icon und Startbild |
+
+`react-native-worklets`, `-reanimated` und `-gesture-handler` nutzt die App nicht selbst. Expo Router zieht sie
+mit; sie stehen in `package.json`, damit npm die zu Expo SDK 58 passenden Versionen installiert.
 
 `ios/` wird von Expo erzeugt und nicht eingecheckt; Einstellungen gehören in `app.json`.
