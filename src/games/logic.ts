@@ -10,7 +10,7 @@ export type GameInfo = {
   title: string;
   /** Ein Satz für die Startseite des Spiels. */
   tagline: string;
-  /** Farbe der Karte und des Spiels. Weiße Schrift muss darauf lesbar sein. */
+  /** Farbe der Kachel und des Spiels, aus derselben Palette wie die Spielerfarben. Weiße Schrift muss darauf lesbar sein. */
   color: string;
   /** Wie viele mitspielen. Fehlt, wenn niemand ausgewählt werden muss. */
   players?: readonly [min: number, max: number];
@@ -21,7 +21,7 @@ export type GameInfo = {
 
 export const GAMES: readonly GameInfo[] = [
   {
-    id: 'bus', title: 'Busfahren', tagline: 'Vier Karten, vier Tipps. Wer falsch liegt, trinkt.', color: '#1E7A46', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
+    id: 'bus', title: 'Busfahren', tagline: 'Vier Karten, vier Tipps. Wer falsch liegt, trinkt.', color: '#2B7A4B', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
     how: [
       'Jeder sammelt vier Karten. Vor jedem Aufdecken wird getippt.',
       'Runde 1: Rot oder Schwarz? Es geht um 1 Schluck.',
@@ -32,7 +32,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'imposter', title: 'Imposter', tagline: 'Alle kennen das Wort. Nur eine Person blufft.', color: '#6A35B0', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
+    id: 'imposter', title: 'Imposter', tagline: 'Alle kennen das Wort. Nur eine Person blufft.', color: '#7A45BD', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
     how: [
       'Gebt das Handy reihum weiter. Alle sehen dasselbe geheime Wort, nur der Imposter sieht bloß das Thema.',
       'Sagt der Reihe nach je einen Hinweis zum Wort. Nicht zu deutlich, sonst errät es der Imposter.',
@@ -41,7 +41,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'forehead', title: 'Stirnraten', tagline: '60 Sekunden, ein Zettel, viele Hinweise.', color: '#BF560A', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    id: 'forehead', title: 'Stirnraten', tagline: '60 Sekunden, ein Handy, viele Hinweise.', color: '#B9500A', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
     how: [
       'Eine Person hält sich das Handy quer an die Stirn, der Bildschirm zeigt zu den anderen.',
       'Die anderen erklären den Begriff, ohne ihn zu nennen.',
@@ -50,7 +50,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'bomb', title: '...BOOM', tagline: 'Antworten, weitergeben, nicht hochgehen.', color: '#B42318', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    id: 'bomb', title: '...BOOM', tagline: 'Antworten, weitergeben, nicht hochgehen.', color: '#D92D20', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
     how: [
       'Die App nennt ein Stichwort und zündet die Bombe. Wie lange sie tickt, weiß niemand.',
       'Sagt etwas Passendes und gebt das Handy sofort weiter. Nichts zählt doppelt.',
@@ -67,7 +67,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'bluff', title: 'Bluff', tagline: 'Erfinde die beste Lüge und finde die Wahrheit.', color: '#A82465', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
+    id: 'bluff', title: 'Bluff', tagline: 'Erfinde die beste Lüge und finde die Wahrheit.', color: '#B32D6E', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
     how: [
       'Zu einer kuriosen Frage erfindet jeder heimlich eine glaubwürdige falsche Antwort.',
       'Danach geht das Handy noch einmal herum und jeder sucht die echte.',
@@ -75,7 +75,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'finger', title: 'Letzter Finger', tagline: 'Alle Finger drauf. Einer bleibt übrig.', color: '#1467D8', crowd: '2 bis 5 Personen', themed: true,
+    id: 'finger', title: 'Letzter Finger', tagline: 'Alle Finger drauf. Einer bleibt übrig.', color: '#2563C9', crowd: '2 bis 5 Personen', themed: true,
     how: [
       'Legt alle gleichzeitig einen Finger auf den Bildschirm und haltet still.',
       'Die App lässt einen Finger nach dem anderen ausscheiden.',

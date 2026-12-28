@@ -1,37 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs } from 'react-native-svg';
+import { StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 
 import { haptic } from '../ui/haptics';
 import { type } from '../ui/theme';
+import { BLACK, GameArt, WHITE } from './art';
 import { DARES } from './content';
-import { FONT } from './fonts';
-import { GameIcon, Glow } from './icons';
 import { deckOf, shuffle } from './logic';
 import { sound } from './sound';
-import { Again, Enter, native, Stage, Title, type PlayProps } from './ui';
+import { Again, display, Enter, Fit, gamePaint, POP, Stage, Title, type PlayProps } from './ui';
 
 /** So lange müssen alle Finger ruhig liegen, bevor es losgeht. */
 const HOLD_MS = 2_000;
 const STEP_MS = 700;
 const SIZE = 150;
-const COLORS = ['#FFD60A', '#FF6B5E', '#5EE08A', '#FFFFFF', '#FFA94D'];
+/** Helle Spielerfarben, auf denen schwarze Schrift lesbar ist. */
+const COLORS = ['#F7C51E', '#F487B6', '#A9CF3F', WHITE, '#F28C28'];
 const draw = deckOf(DARES);
 
 type Finger = { id: string; x: number; y: number; color: string };
 
 /** Letzter Finger: Einer nach dem anderen scheidet aus. */
 export function Finger({ game, theme, setTheme }: PlayProps) {
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [fingers, setFingers] = useState<Finger[]>([]);
   const [out, setOut] = useState<string[]>([]);
   const [phase, setPhase] = useState<'wait' | 'pick' | 'done'>('wait');
   const [dare, setDare] = useState('');
   const latest = useRef(fingers);
+  const latestTheme = useRef(theme);
   useEffect(() => {
     latest.current = fingers;
+    latestTheme.current = theme;
   });
 
   // Jeder neue oder gehobene Finger beginnt das Warten von vorn. Bewegen ist egal.
@@ -57,6 +58,7 @@ export function Finger({ game, theme, setTheme }: PlayProps) {
       clearInterval(timer);
       sound.play('win');
       haptic.success();
+      setDare(draw(latestTheme.current).item);
       setPhase('done');
     }, STEP_MS);
     return () => clearInterval(timer);
@@ -77,20 +79,21 @@ export function Finger({ game, theme, setTheme }: PlayProps) {
       sound.play('beep');
     }
   };
-  // Das Ergebnis erscheint auf der anderen Hälfte, damit es den letzten Finger nicht verdeckt.
   const winner = fingers.find((f) => !out.includes(f.id));
-  const onTop = !!winner && winner.y > height / 2;
+  const done = phase === 'done' && winner;
+  // Das Ergebnis steht auf der anderen Hälfte, damit der letzte Finger es nicht verdeckt.
+  const onTop = !!winner && winner.y > height * 0.42;
   const clear = () => phase === 'wait' && setFingers([]);
 
   return (
     <Stage
       game={game}
+      paint={done ? { color: winner.color, on: BLACK } : gamePaint(game)}
       // Sobald Finger liegen, gehört ihnen der ganze Bildschirm.
       bare={phase !== 'wait' || fingers.length > 0}
-      overlay={
+      under={
         <View
           testID="fingers"
-          pointerEvents={phase === 'done' ? 'box-none' : 'auto'}
           style={StyleSheet.absoluteFill}
           onStartShouldSetResponder={() => phase === 'wait'}
           onResponderTerminationRequest={() => false}
@@ -100,99 +103,103 @@ export function Finger({ game, theme, setTheme }: PlayProps) {
           onResponderEnd={(e) => track(e, true)}
           onResponderRelease={clear}
           onResponderTerminate={clear}>
-          {phase !== 'done' && (
-            <View pointerEvents="none" style={styles.center}>
-              {fingers.length === 0 && <GameIcon id="finger" size={Math.min(height * 0.3, 250)} />}
-              <Title game={game} size={34} sub={fingers.length ? undefined : 'Zwei bis fünf Personen, je ein Finger. Dann stillhalten.'}>
-                {phase === 'pick' ? 'Wer bleibt übrig?' : fingers.length > 1 ? 'Stillhalten …' : fingers.length ? 'Noch mindestens ein Finger' : 'Alle legen einen Finger auf'}
-              </Title>
-            </View>
-          )}
-          {fingers.map((f) => (
-            <Dot key={f.id} finger={f} out={out.includes(f.id)} winner={phase === 'done' && !out.includes(f.id)} charging={phase === 'wait' && fingers.length > 1} />
-          ))}
-          {phase === 'done' && (
-            <View style={[styles.result, onTop ? { top: insets.top + 60 } : { bottom: insets.bottom + 16 }]}>
-              <Enter delay={250} style={styles.card}>
-                <Task dare={dare} setDare={setDare} next={() => draw(theme).item} />
-              </Enter>
-              <Again
-                game={game}
-                theme={theme}
-                setTheme={setTheme}
-                label="Noch einmal"
-                onPress={() => {
-                  setFingers([]);
-                  setOut([]);
-                  setDare('');
-                  setPhase('wait');
-                }}
-              />
-            </View>
-          )}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {done && <Flood finger={winner} from={game.color} reach={Math.hypot(width, height)} />}
+            {fingers.map((f) => (
+              <Dot key={f.id} finger={f} out={out.includes(f.id)} winner={!!done && !out.includes(f.id)} charge={phase === 'wait' && fingers.length > 1 ? ids : undefined} />
+            ))}
+          </View>
         </View>
       }
-    />
+      tray={
+        done && (
+          <Again
+            theme={theme}
+            setTheme={setTheme}
+            label="Noch einmal"
+            onPress={() => {
+              setFingers([]);
+              setOut([]);
+              setDare('');
+              setPhase('wait');
+            }}
+          />
+        )
+      }>
+      {done ? (
+        <View pointerEvents="none" style={{ flex: 1, justifyContent: onTop ? 'flex-start' : 'flex-end' }}>
+          <Enter delay={200}>
+            <Text style={[type.headline, { color: BLACK }]}>Der letzte Finger bekommt die Aufgabe</Text>
+            <Text accessibilityLiveRegion="polite" adjustsFontSizeToFit numberOfLines={5} maxFontSizeMultiplier={1.1} style={[display(38), { color: BLACK }]}>{dare}</Text>
+          </Enter>
+        </View>
+      ) : (
+        <View pointerEvents="none" style={{ flex: 1, gap: 16 }}>
+          <Title size={40} sub={fingers.length ? undefined : 'Zwei bis fünf Personen, je ein Finger. Dann stillhalten.'}>
+            {phase === 'pick' ? 'Wer bleibt übrig?' : fingers.length > 1 ? 'Stillhalten' : fingers.length ? 'Noch mindestens ein Finger' : 'Alle legen einen Finger auf'}
+          </Title>
+          <Fit>{(w, h) => fingers.length === 0 && <Breathe><GameArt id="finger" color={game.color} size={Math.min(w * 0.75, h * 0.8, 280)} /></Breathe>}</Fit>
+        </View>
+      )}
+    </Stage>
   );
 }
 
-/** Zieht die Aufgabe genau einmal, wenn das Ergebnis erscheint. */
-function Task({ dare, setDare, next }: { dare: string; setDare: (dare: string) => void; next: () => string }) {
-  const drawn = useRef(false);
+/** Lädt zum Berühren ein. */
+function Breathe({ children }: { children: React.ReactNode }) {
+  const t = useSharedValue(0);
   useEffect(() => {
-    if (drawn.current) return;
-    drawn.current = true;
-    setDare(next());
-  });
+    t.set(withRepeat(withTiming(1, { duration: 1_100, easing: Easing.inOut(Easing.sin) }), -1, true));
+  }, [t]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.06 * t.get() }] }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
+/** Die Farbe des letzten Fingers läuft über den ganzen Bildschirm. */
+function Flood({ finger, from, reach }: { finger: Finger; from: string; reach: number }) {
+  const grow = useSharedValue(0);
+  useEffect(() => {
+    grow.set(withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }));
+  }, [grow]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: grow.get() }] }));
   return (
-    <>
-      <Text style={[type.subhead, { color: '#32507F', textAlign: 'center', fontWeight: '600' }]}>Der letzte Finger bekommt die Aufgabe</Text>
-      <Text accessibilityLiveRegion="polite" style={styles.dare}>{dare}</Text>
-    </>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: from, overflow: 'hidden' }]}>
+      <Animated.View style={[{ position: 'absolute', left: finger.x - reach, top: finger.y - reach, width: reach * 2, height: reach * 2, borderRadius: reach, backgroundColor: finger.color }, style]} />
+    </View>
   );
 }
 
-/** Leuchtender Ring unter einem Finger. Beim Stillhalten schließt er sich. */
-function Dot({ finger, out, winner, charging }: { finger: Finger; out: boolean; winner: boolean; charging: boolean }) {
-  const [scale] = useState(() => new Animated.Value(0));
-  const [spin] = useState(() => new Animated.Value(0));
-  const [wave] = useState(() => new Animated.Value(0));
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const RING = 66;
+const AROUND = 2 * Math.PI * RING;
+
+/** Scheibe unter einem Finger. Beim Stillhalten schließt sich der Ring, dann geht es los. */
+function Dot({ finger, out, winner, charge }: { finger: Finger; out: boolean; winner: boolean; charge?: string }) {
+  const scale = useSharedValue(0);
+  const ring = useSharedValue(0);
   useEffect(() => {
-    Animated.spring(scale, { toValue: out ? 0 : winner ? 1.35 : 1, stiffness: 180, damping: 14, mass: 1, ...native }).start();
+    scale.set(out ? withTiming(0, { duration: 180 }) : withSpring(winner ? 1.15 : 1, POP));
   }, [scale, out, winner]);
   useEffect(() => {
-    const loops = Animated.parallel([
-      Animated.loop(Animated.timing(spin, { toValue: 1, duration: charging ? 1_400 : 5_000, easing: Easing.linear, ...native })),
-      Animated.loop(Animated.timing(wave, { toValue: 1, duration: winner ? 900 : 1_500, easing: Easing.out(Easing.quad), ...native })),
-    ]);
-    loops.start();
-    return () => loops.stop();
-  }, [spin, wave, charging, winner]);
-  const id = `dot${finger.color.slice(1)}`;
+    // Kommt ein Finger dazu, beginnt der Ring von vorn. Er zeigt die Wartezeit und läuft deshalb auch bei reduzierter Bewegung.
+    if (charge === undefined) return;
+    ring.set(0);
+    ring.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  }, [ring, charge]);
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const dash = useAnimatedProps(() => ({ strokeDashoffset: AROUND * (1 - ring.get()) }));
+  const color = winner ? BLACK : finger.color;
   return (
-    <Animated.View pointerEvents="none" style={[styles.dot, { left: finger.x - SIZE / 2, top: finger.y - SIZE / 2, transform: [{ scale }] }]}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.wave, { borderColor: finger.color, opacity: wave.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }), transform: [{ scale: wave.interpolate({ inputRange: [0, 1], outputRange: [0.8, winner ? 2.1 : 1.45] }) }] }]} />
+    <Animated.View style={[styles.dot, { left: finger.x - SIZE / 2, top: finger.y - SIZE / 2 }, pop]}>
       <Svg width={SIZE} height={SIZE} viewBox="0 0 150 150">
-        <Defs>
-          <Glow id={id} list={[[0, '#FFFFFF', 0.95], [0.3, finger.color, 0.85], [0.72, finger.color, 0.28], [1, finger.color, 0]]} />
-        </Defs>
-        <Circle cx={75} cy={75} r={75} fill={`url(#${id})`} />
-        <Circle cx={75} cy={75} r={56} fill="none" stroke={finger.color} strokeWidth={5} />
+        <Circle cx={75} cy={75} r={50} fill={color} />
+        <Circle cx={75} cy={75} r={RING} fill="none" stroke={color} strokeWidth={8} opacity={0.3} />
+        <AnimatedCircle animatedProps={dash} cx={75} cy={75} r={RING} fill="none" stroke={color} strokeWidth={8} strokeLinecap="round" strokeDasharray={`${AROUND}`} transform="rotate(-90 75 75)" />
       </Svg>
-      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
-        <Svg width={SIZE} height={SIZE} viewBox="0 0 150 150">
-          <Circle cx={75} cy={75} r={67} fill="none" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" strokeDasharray="70 35.2" />
-        </Svg>
-      </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 22, padding: 32 },
   dot: { position: 'absolute', width: SIZE, height: SIZE },
-  wave: { borderRadius: SIZE / 2, borderWidth: 3 },
-  result: { position: 'absolute', left: 16, right: 16, gap: 12 },
-  card: { backgroundColor: '#F3FAFF', borderRadius: 22, borderCurve: 'continuous', paddingHorizontal: 20, paddingVertical: 18, gap: 6, boxShadow: '0 10px 26px rgba(0,0,0,0.45)' },
-  dare: { fontFamily: FONT.round, fontWeight: '700', fontSize: 24, lineHeight: 31, color: '#06264F', textAlign: 'center' },
 });

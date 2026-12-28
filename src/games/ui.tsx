@@ -1,327 +1,294 @@
-import { Children, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
+// Bausteine der Mini-Games. Oben eine Farbfläche für das Spiel, unten eine Ablage mit den Knöpfen der App.
+import { Stack } from 'expo-router';
+import { createContext, use, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
+import { AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { cubicBezier, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, Rect } from 'react-native-svg';
 
-import { playerName } from '../game/game';
+import { colorOf, playerName } from '../game/game';
 import type { ThemeId } from '../game/themes';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
-import { dismiss } from '../ui/components';
+import { Button, dismiss, HowTo } from '../ui/components';
 import { Figure } from '../ui/Figure';
 import { haptic } from '../ui/haptics';
 import { Symbol } from '../ui/Symbol';
-import { type } from '../ui/theme';
 import { ThemeStrip } from '../ui/ThemePicker';
-import { FONT } from './fonts';
-import { Fade } from './icons';
-import type { GameId, GameInfo } from './logic';
-import { Scene } from './scenes';
+import { GUTTER, type, useTheme } from '../ui/theme';
+import { WHITE } from './art';
+import type { GameInfo } from './logic';
 import { sound, useSoundOn } from './sound';
 
 /** Was jedes Spiel nach dem Start bekommt. */
 export type PlayProps = { game: GameInfo; players: number[]; theme: ThemeId; setTheme: (theme: ThemeId) => void };
 
-export const native = { useNativeDriver: Platform.OS !== 'web' };
-/** Text auf den Spielwelten. Der Schatten hält ihn auf jedem Untergrund lesbar. */
-export const INK = '#FFFFFF';
-export const SOFT = '#FFFFFFD9';
-const lift: TextStyle = { textShadowColor: '#00000099', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 };
-
-type Look = { font: string; button: readonly [top: string, bottom: string, edge: string, text: string] };
-const GOLD = ['#FFE08A', '#E9A420', '#8A5A08', '#2A1A00'] as const;
-export const LOOK: Record<GameId, Look> = {
-  bus: { font: FONT.serif, button: GOLD },
-  imposter: { font: FONT.typewriter, button: ['#E8364E', '#A8152B', '#5C0715', '#FFFFFF'] },
-  forehead: { font: FONT.marker, button: ['#FFF3A0', '#FFCF33', '#9C7400', '#2B1D00'] },
-  bomb: { font: FONT.heavy, button: ['#FFC04A', '#FF7A1A', '#8F3203', '#2B0C00'] },
-  scale: { font: FONT.gauge, button: GOLD },
-  bluff: { font: FONT.didot, button: GOLD },
-  finger: { font: FONT.round, button: ['#FFFFFF', '#A6E6FF', '#2D7FB0', '#06264F'] },
-};
-
-export type Tone = 'main' | 'dark' | 'red' | 'green';
-const TONES: Record<Exclude<Tone, 'main'>, Look['button']> = {
-  dark: ['#4A4E57', '#24272D', '#0B0C0F', '#FFFFFF'],
-  red: ['#DE2F38', '#A0121B', '#56060B', '#FFFFFF'],
-  green: ['#2F8F55', '#146036', '#07301A', '#FFFFFF'],
-};
-
-/** Plastische Taste, die sich beim Drücken senkt. */
-export function GameButton({ game, label, onPress, disabled, tone = 'main', icon, height = 58 }: {
-  game: GameInfo;
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  tone?: Tone;
-  icon?: ReactNode;
-  height?: number;
-}) {
-  const [top, bottom, edge, text] = tone === 'main' ? LOOK[game.id].button : TONES[tone];
-  const id = `button-${tone === 'main' ? game.id : tone}`;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={() => {
-        haptic.select();
-        onPress();
-      }}
-      style={[styles.button, { backgroundColor: edge }, disabled && { opacity: 0.45 }]}>
-      {({ pressed }) => (
-        <View style={[styles.cap, { minHeight: height }, pressed && { transform: [{ translateY: 4 }] }]}>
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-            <Defs>
-              <Fade id={id} list={[[0, top], [1, bottom]]} />
-            </Defs>
-            <Rect width="100%" height="100%" fill={`url(#${id})`} />
-          </Svg>
-          <View style={styles.gloss} />
-          {icon && <View>{icon}</View>}
-          <Text style={[type.headline, { color: text, fontWeight: '700', textAlign: 'center', flexShrink: 1 }]}>{label}</Text>
-        </View>
-      )}
-    </Pressable>
-  );
+/** Farbe der Fläche und der Schrift darauf. */
+export type Paint = { color: string; on: string };
+const PaintContext = createContext<Paint>({ color: '#000000', on: WHITE });
+export const usePaint = () => use(PaintContext);
+export const gamePaint = (game: GameInfo): Paint => ({ color: game.color, on: WHITE });
+/** Ist jemand dran, trägt der Bildschirm die Farbe dieser Person, wie die Karte der aktuellen Quest. */
+export function usePlayerPaint() {
+  const { state } = useGame();
+  return (player: number): Paint => colorOf(state, player);
 }
 
-/** Mehrere Tasten nebeneinander. */
-export const ButtonRow = ({ children }: PropsWithChildren) => <View style={styles.row}>{Children.map(children, (child) => child && <View style={{ flex: 1 }}>{child}</View>)}</View>;
+/** Setzt sich ohne Nachschwingen. Bei reduzierter Bewegung springt Reanimated von selbst ans Ziel. */
+export const SETTLE = { duration: 420, dampingRatio: 1 } as const;
+/** Mit Schwung, nur für seltene große Momente. */
+export const POP = { duration: 520, dampingRatio: 0.62 } as const;
 
 function Round({ name, label, onPress }: { name: ComponentProps<typeof Symbol>['name']; label: string; onPress: () => void }) {
+  const { on } = usePaint();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress} style={({ pressed }) => [styles.round, pressed && { opacity: 0.6 }]}>
-      <Symbol name={name} size={17} color={INK} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.round, pressed && { opacity: 0.5, transform: [{ scale: 0.94 }] }]}>
+      <Symbol name={name} size={17} color={on} />
     </Pressable>
   );
 }
 
-/** Ganzer Bildschirm: Spielwelt, oben Leiste und Stand, in der Mitte das Spiel, am Fuß die Tasten. */
-export function Stage({ game, hud, footer, scroll, bare, untitled, overlay, children }: PropsWithChildren<{
+/** Ganzer Bildschirm eines Spiels. */
+export function Stage({ game, paint = gamePaint(game), hud, tray, under, scroll, bare, untitled, children }: PropsWithChildren<{
   game: GameInfo;
+  paint?: Paint;
   hud?: ReactNode;
-  footer?: ReactNode;
+  /** Ablage am Fuß mit allem, was man antippt. */
+  tray?: ReactNode;
+  /** Liegt auf der Farbfläche, aber unter Leiste und Ablage. */
+  under?: ReactNode;
   scroll?: boolean;
-  /** Nur Spielwelt und „Beenden“, etwa wenn das Handy quer liegt. */
+  /** Nur Fläche und „Beenden“. */
   bare?: boolean;
   /** Ohne Namen in der Leiste, weil er schon groß darunter steht. */
   untitled?: boolean;
-  overlay?: ReactNode;
 }>) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const audible = useSoundOn();
   const [help, setHelp] = useState(false);
-  const top = insets.top + 6;
+  const top = insets.top + 4;
   return (
-    <View style={styles.stage}>
-      <Scene id={game.id} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        {!bare && (
-          <View style={{ paddingTop: top + 48, paddingHorizontal: 16 }}>{hud}</View>
-        )}
-        {scroll ? (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={styles.body}>{children}</View>
-        )}
-        {footer && <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 14) + 2 }]}>{footer}</View>}
-      </KeyboardAvoidingView>
-      {overlay}
-      <View pointerEvents="box-none" style={[styles.bar, { top }]}>
-        <Round name="xmark" label="Beenden" onPress={dismiss} />
-        {!bare && (
-          <>
-            <Text accessibilityRole="header" numberOfLines={1} style={[styles.barTitle, lift, { fontFamily: LOOK[game.id].font }]}>{untitled ? '' : game.title}</Text>
-            <Round name={audible ? 'speaker.wave.2.fill' : 'speaker.slash.fill'} label={audible ? 'Ton ausschalten' : 'Ton einschalten'} onPress={sound.toggle} />
-            <Round name="questionmark" label="So geht’s" onPress={() => setHelp(true)} />
-          </>
-        )}
-      </View>
-      {help && <Help game={game} onClose={() => setHelp(false)} />}
-    </View>
+    <PaintContext value={paint}>
+      <Stack.Screen options={{ statusBarStyle: paint.on === WHITE ? 'light' : 'dark' }} />
+      <Animated.View style={[styles.stage, RECOLOR, { backgroundColor: paint.color }]}>
+        {under}
+        <KeyboardAvoidingView pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <View pointerEvents="box-none" style={{ paddingTop: top + 52, paddingHorizontal: 20 }}>{hud}</View>
+          {scroll ? (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {children}
+            </ScrollView>
+          ) : (
+            <View pointerEvents="box-none" style={[styles.body, !tray && { paddingBottom: insets.bottom + 16 }]}>{children}</View>
+          )}
+          {tray && <View style={[styles.tray, { backgroundColor: theme.card, paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>{tray}</View>}
+        </KeyboardAvoidingView>
+        <View pointerEvents="box-none" style={[styles.bar, { top }]}>
+          <Round name="xmark" label="Beenden" onPress={dismiss} />
+          {!bare && (
+            <>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[type.headline, { color: paint.on, flex: 1, textAlign: 'center', paddingLeft: 52 }]}>{untitled ? '' : game.title}</Text>
+              <Round name={audible ? 'speaker.wave.2.fill' : 'speaker.slash.fill'} label={audible ? 'Ton ausschalten' : 'Ton einschalten'} onPress={sound.toggle} />
+              <Round name="questionmark" label="So geht’s" onPress={() => setHelp(true)} />
+            </>
+          )}
+        </View>
+        {help && <Help game={game} onClose={() => setHelp(false)} />}
+      </Animated.View>
+    </PaintContext>
   );
 }
 
+/** Anleitung als Blatt von unten. Antippen daneben schließt sie. */
 function Help({ game, onClose }: { game: GameInfo; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const reduced = useReducedMotion();
+  const show = useSharedValue(0);
+  useEffect(() => {
+    show.set(withSpring(1, SETTLE));
+  }, [show]);
+  const dim = useAnimatedStyle(() => ({ opacity: show.get() }));
+  const rise = useAnimatedStyle(() => (reduced ? { opacity: show.get() } : { transform: [{ translateY: (1 - show.get()) * 500 }] }));
   return (
-    <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.help, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 16) }]}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 22, flexGrow: 1, justifyContent: 'center', paddingVertical: 12 }}>
-        <Title game={game}>So geht’s</Title>
-        {game.how.map((text, i) => (
-          <View key={text} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-            <View style={[styles.step, { backgroundColor: LOOK[game.id].button[1] }]}>
-              <Text allowFontScaling={false} style={{ fontSize: 18, fontWeight: '800', color: LOOK[game.id].button[3] }}>{i + 1}</Text>
-            </View>
-            <Text style={[type.body, { color: INK, flex: 1 }]}>{text}</Text>
-          </View>
-        ))}
-      </ScrollView>
-      <GameButton game={game} label="Verstanden" onPress={onClose} />
+    <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }, dim]}>
+        <Pressable accessibilityLabel="Schließen" accessibilityRole="button" style={{ flex: 1 }} onPress={onClose} />
+      </Animated.View>
+      <Animated.View style={[styles.tray, { maxHeight: '82%', backgroundColor: theme.card, paddingTop: 24, paddingBottom: Math.max(insets.bottom, 16) + 4 }, rise]}>
+        <Text accessibilityRole="header" style={[type.title, { color: theme.text, paddingHorizontal: 4 }]}>So geht’s</Text>
+        <ScrollView style={{ flexGrow: 0, flexShrink: 1, marginHorizontal: -12 }}>
+          <HowTo steps={game.how} />
+        </ScrollView>
+        <Button label="Verstanden" onPress={onClose} />
+      </Animated.View>
     </View>
   );
 }
 
-export function Title({ game, children, size = 32, sub }: { game: GameInfo; children: string; size?: number; sub?: string }) {
+/** Überschrift auf der Farbfläche. */
+export function Title({ children, size = 34, sub, lines = 3 }: { children: string; size?: number; sub?: string; lines?: number }) {
+  const { on } = usePaint();
   return (
     <View style={{ gap: 6, alignSelf: 'stretch' }}>
-      <Text accessibilityRole="header" adjustsFontSizeToFit numberOfLines={3} style={[styles.title, lift, { fontFamily: LOOK[game.id].font, fontSize: size, lineHeight: size * 1.2 }]}>
+      <Text accessibilityRole="header" adjustsFontSizeToFit numberOfLines={lines} maxFontSizeMultiplier={1.2} style={[display(size), { color: on }]}>
         {children}
       </Text>
-      {sub && <Text style={[type.body, lift, { color: SOFT, textAlign: 'center' }]}>{sub}</Text>}
+      {sub && <Text maxFontSizeMultiplier={1.4} style={[type.body, { color: on }]}>{sub}</Text>}
     </View>
   );
 }
 
-/** Dunkle Glasfläche für Stand und Hinweise. */
-export const Plate = ({ children, style }: PropsWithChildren<{ style?: ComponentProps<typeof View>['style'] }>) => <View style={[styles.plate, style]}>{children}</View>;
+/** Große Schrift: je größer, desto enger. */
+export const display = (fontSize: number) => ({ fontSize, lineHeight: Math.round(fontSize * 1.12), fontWeight: '800', letterSpacing: -fontSize * 0.022 }) as const;
 
-/** Mitspieler in einer Reihe: Wer ist dran, und wie steht es? */
-export function Players({ players, active, values, onPress, selected }: {
-  players: readonly number[];
-  active?: number;
-  values?: Record<number, number>;
-  onPress?: (player: number) => void;
-  selected?: readonly number[];
-}) {
+type PlayersProps = { players: readonly number[]; active?: number; values?: Record<number, number>; selected?: readonly number[]; onPress?: (player: number) => void };
+
+/** Mitspieler in einer Reihe: Wer ist dran, wer ist gewählt, und wie steht es? Mit `onPress` für die Ablage, sonst für die Farbfläche. */
+export function Players({ players, active, values, onPress, selected }: PlayersProps) {
   const { state } = useGame();
+  const theme = useTheme();
+  const paint = usePaint();
+  const ink = onPress ? { color: theme.text, badge: theme.accent, onBadge: theme.onAccent, back: theme.card } : { color: paint.on, badge: paint.on, onBadge: paint.color, back: paint.color };
   return (
-    <Plate style={styles.players}>
+    <View style={styles.players}>
       {players.map((player) => {
         const on = player === active || !!selected?.includes(player);
-        const value = values && (values[player] ?? 0);
+        const value = values?.[player] ?? 0;
         const name = playerName(state, player);
+        const dim = (active !== undefined || selected?.length) && !on;
         const content = (
           <>
-            <View style={[styles.halo, { borderColor: on ? '#FFD45C' : 'transparent' }]}>
+            <View style={[styles.ring, { borderColor: on ? ink.color : 'transparent' }, !!dim && { opacity: 0.5 }]}>
               <Avatar player={player} size={42} />
-              {!!value && (
-                <View style={styles.count}>
-                  <Text allowFontScaling={false} style={{ fontSize: 13, fontWeight: '800', color: '#1A1200' }}>{value}</Text>
-                </View>
-              )}
             </View>
-            <Text allowFontScaling={false} numberOfLines={1} style={{ fontSize: 11, fontWeight: on ? '700' : '500', color: INK }}>{name}</Text>
+            {value > 0 && (
+              <View style={[styles.badge, { backgroundColor: ink.badge, borderColor: ink.back }]}>
+                <Text allowFontScaling={false} style={[type.caption, { fontWeight: '700', fontVariant: ['tabular-nums'], color: ink.onBadge }]}>{value}</Text>
+              </View>
+            )}
+            <Text allowFontScaling={false} numberOfLines={1} style={[type.caption, { fontWeight: on ? '700' : '500', color: ink.color }]}>{name}</Text>
           </>
         );
-        const dim = active !== undefined && !on ? 0.6 : selected && !on ? 0.45 : 1;
+        const label = values ? `${name}, ${value}` : name;
         return onPress ? (
           <Pressable
             key={player}
             accessibilityRole="button"
-            accessibilityLabel={value === undefined ? name : `${name}, ${value}`}
+            accessibilityLabel={label}
             accessibilityState={{ selected: on }}
             onPress={() => {
               haptic.select();
               onPress(player);
             }}
-            style={({ pressed }) => [styles.player, { opacity: dim }, pressed && { transform: [{ scale: 0.92 }] }]}>
+            style={({ pressed }) => [styles.player, pressed && { transform: [{ scale: 0.94 }] }]}>
             {content}
           </Pressable>
         ) : (
-          <View key={player} accessible accessibilityLabel={value === undefined ? name : `${name}, ${value}`} style={[styles.player, { opacity: dim }]}>
+          <View key={player} accessible accessibilityLabel={label} style={styles.player}>
             {content}
           </View>
         );
       })}
-    </Plate>
+    </View>
   );
 }
 
+/** Beschriftung in der Ablage. */
+export function Label({ children, detail }: { children: string; detail?: string }) {
+  const theme = useTheme();
+  return (
+    <View style={{ paddingHorizontal: 4, gap: 1 }}>
+      <Text style={[type.headline, { color: theme.text }]}>{children}</Text>
+      {detail && <Text style={[type.footnote, { color: theme.secondary }]}>{detail}</Text>}
+    </View>
+  );
+}
+
+/** Mehrere Knöpfe nebeneinander. */
+export const ButtonRow = ({ children }: PropsWithChildren) => <View style={{ flexDirection: 'row', gap: 10 }}>{children}</View>;
+
 /** Zwischenseite: Das Handy wechselt, bevor etwas Geheimes erscheint. */
-export function Pass({ game, player, players, text, onReady }: { game: GameInfo; player: number; players: number[]; text: string; onReady: () => void }) {
+export function Pass({ game, player, text, hud, onReady }: { game: GameInfo; player: number; text: string; hud?: ReactNode; onReady: () => void }) {
   const { state } = useGame();
-  const { height } = useWindowDimensions();
+  const paint = usePlayerPaint()(player);
   const name = playerName(state, player);
   return (
-    <Stage game={game} hud={<Players players={players} active={player} />} footer={<GameButton game={game} label={`Ich bin ${name}`} onPress={onReady} />}>
-      <Title game={game} sub={text}>{`Gebt das Handy an ${name}`}</Title>
+    <Stage game={game} paint={paint} hud={hud} tray={<Button label={`Ich bin ${name}`} onPress={onReady} />}>
+      <Title sub={text}>{`Gebt das Handy an ${name}`}</Title>
       {/* key: Die Figur springt bei jeder Person neu ins Bild. */}
-      <Figure key={player} player={player} height={Math.min(height * 0.39, 440)} />
+      <Fit>{(_, height) => <Figure key={player} player={player} height={Math.min(height, 480)} />}</Fit>
     </Stage>
   );
 }
 
-/** Unten nach einer Runde: Thema wechseln und weiterspielen. */
-export function Again({ game, theme, setTheme, label = 'Nächste Runde', disabled, onPress }: Pick<PlayProps, 'game' | 'theme' | 'setTheme'> & { label?: string; disabled?: boolean; onPress: () => void }) {
+/** Nach einer Runde: Thema wechseln und weiterspielen. */
+export function Again({ theme, setTheme, label = 'Nächste Runde', disabled, onPress }: Pick<PlayProps, 'theme' | 'setTheme'> & { label?: string; disabled?: boolean; onPress: () => void }) {
   return (
     <>
       <ThemeStrip value={theme} onChange={setTheme} />
-      <GameButton game={game} label={label} disabled={disabled} onPress={onPress} />
+      <Button label={label} disabled={disabled} onPress={onPress} />
     </>
   );
 }
 
-/** Anzeigetafel am Ende. Platz eins leuchtet golden. */
-export function Scores({ game, scores, unit }: { game: GameInfo; scores: Record<number, number>; unit: (n: number) => string }) {
-  const { state } = useGame();
-  const list = Object.entries(scores)
-    .map(([player, points]) => ({ player: Number(player), points }))
-    .sort((a, b) => b.points - a.points || a.player - b.player);
+/** Karte in den Farben der App, auf der Farbfläche. */
+export function Sheet({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  const theme = useTheme();
+  return <View style={[styles.sheet, { backgroundColor: theme.card }, style]}>{children}</View>;
+}
+
+/** Karte, die sich um die Hochachse dreht. */
+export function Flip({ open, width, height, back, front }: { open: boolean; width: number; height: number; back: ReactNode; front: ReactNode }) {
+  const reduced = useReducedMotion();
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    turn.set(withSpring(open ? 1 : 0, SETTLE));
+  }, [open, turn]);
+  const face = (from: number) => () => {
+    'worklet';
+    const t = turn.get();
+    return {
+      opacity: from === 0 ? (t < 0.5 ? 1 : 0) : t < 0.5 ? 0 : 1,
+      transform: reduced ? [] : [{ perspective: 1200 }, { rotateY: `${from + t * 180}deg` }, { scale: 1 + 0.06 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) }],
+    };
+  };
+  const backStyle = useAnimatedStyle(face(0));
+  const frontStyle = useAnimatedStyle(face(-180));
   return (
-    <Plate style={{ paddingVertical: 4 }}>
-      {list.map(({ player, points }, i) => {
-        const color = points > 0 && points === list[0].points ? '#FFD45C' : INK;
-        return (
-          <View key={player} accessible style={[styles.score, i > 0 && styles.scoreLine]}>
-            <Avatar player={player} size={38} />
-            <Text numberOfLines={1} style={[type.headline, { color, flex: 1 }]}>{playerName(state, player)}</Text>
-            <Text style={{ fontFamily: LOOK[game.id].font, fontSize: 22, lineHeight: 28, fontWeight: '700', color }}>{unit(points)}</Text>
-          </View>
-        );
-      })}
-    </Plate>
+    <View style={{ width, height }}>
+      <Animated.View style={[StyleSheet.absoluteFill, backStyle]}>{back}</Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, frontStyle]}>{front}</Animated.View>
+    </View>
   );
 }
 
-/** Stempel, der auf das Papier knallt. */
-export function Stamp({ children, color = '#C4161F', size = 30, tilt = -12 }: { children: string; color?: string; size?: number; tilt?: number }) {
-  const [hit] = useState(() => new Animated.Value(0));
+/** Lässt den Inhalt sanft an seinen Platz gleiten. */
+export function Enter({ children, delay = 0, from = 16, style }: PropsWithChildren<{ delay?: number; from?: number; style?: StyleProp<ViewStyle> }>) {
+  const reduced = useReducedMotion();
+  const show = useSharedValue(0);
   useEffect(() => {
-    Animated.sequence([Animated.delay(350), Animated.spring(hit, { toValue: 1, stiffness: 420, damping: 24, mass: 1, ...native })]).start();
-    const timer = setTimeout(haptic.open, 430);
-    return () => clearTimeout(timer);
-  }, [hit]);
-  return (
-    <Animated.View pointerEvents="none" style={[styles.stamp, { borderColor: color, opacity: hit, transform: [{ rotate: `${tilt}deg` }, { scale: hit.interpolate({ inputRange: [0, 1], outputRange: [2.4, 1] }) }] }]}>
-      <Text allowFontScaling={false} style={{ fontFamily: FONT.typewriter, fontSize: size, lineHeight: size * 1.2, fontWeight: '700', letterSpacing: 2, color }}>{children}</Text>
-    </Animated.View>
-  );
-}
-
-/** Lässt den Inhalt federnd erscheinen. */
-export function Enter({ children, delay = 0, from = 30, style }: PropsWithChildren<{ delay?: number; from?: number; style?: ComponentProps<typeof View>['style'] }>) {
-  const [show] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.sequence([Animated.delay(delay), Animated.spring(show, { toValue: 1, stiffness: 190, damping: 19, mass: 1, ...native })]).start();
+    show.set(withDelay(delay, withTiming(1, { duration: 280 })));
   }, [show, delay]);
-  return <Animated.View style={[style, { opacity: show, transform: [{ translateY: show.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }] }]}>{children}</Animated.View>;
+  const animated = useAnimatedStyle(() => ({ opacity: show.get(), transform: [{ translateY: reduced ? 0 : (1 - show.get()) * from }] }));
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+}
+
+/** Gibt dem Inhalt genau den Platz, der übrig bleibt. */
+export function Fit({ children }: { children: (width: number, height: number) => ReactNode }) {
+  const [box, setBox] = useState<{ width: number; height: number }>();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={styles.fit}
+      onLayout={({ nativeEvent: { layout } }) => setBox((old) => (old?.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height }))}>
+      {box && <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>{children(box.width, box.height)}</View>}
+    </View>
+  );
 }
 
 /** Schriftgröße, bei der auch das längste Wort in eine Zeile passt. */
-export const fitWord = (text: string, width: number, max: number, em = 0.62) => {
-  const fontSize = Math.min(max, Math.floor(width / (Math.max(...text.split(/[\s-]/).map((w) => w.length)) * em)));
-  return { fontSize, lineHeight: Math.round(fontSize * 1.18) };
-};
-
-/** Höhe, die für das Spielgerät in der Mitte bleibt, wenn Leiste, Texte und Tasten `used` Punkte brauchen. */
-export function useRoom(used: number) {
-  const { height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  return Math.max(130, height - insets.top - insets.bottom - used);
-}
-
-export function useReduced() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduced);
-  }, []);
-  return reduced;
-}
+export const fitWord = (text: string, width: number, max: number) => display(Math.min(max, Math.floor(width / (Math.max(...text.split(/[\s-]/).map((w) => w.length)) * 0.7))));
 
 /** Ruft `hide` auf, sobald die App in den Hintergrund geht. So steht nichts Geheimes im App-Umschalter. */
 export function useHideOnLeave(hide: () => void) {
@@ -357,27 +324,20 @@ export function useCountdown(until: number | undefined, onEnd: () => void) {
   return left;
 }
 
+/** Wechselt die Person, fließt die Farbe weich über. */
+const RECOLOR = { transitionProperty: 'backgroundColor', transitionDuration: 260, transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1) } as const;
+
 const styles = StyleSheet.create({
-  stage: { flex: 1, backgroundColor: '#000000', overflow: 'hidden' },
-  body: { flex: 1, paddingHorizontal: 20, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 14, justifyContent: 'center', gap: 16 },
-  footer: { paddingHorizontal: 16, paddingTop: 10, gap: 12 },
-  bar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  barTitle: { flex: 1, color: INK, fontSize: 20, lineHeight: 26, fontWeight: '700', paddingLeft: 4 },
-  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000066', borderWidth: 1, borderColor: '#FFFFFF33' },
-  button: { borderRadius: 20, borderCurve: 'continuous', paddingBottom: 5, boxShadow: '0 6px 14px rgba(0,0,0,0.4)' },
-  cap: { borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
-  gloss: { position: 'absolute', top: 2, left: 10, right: 10, height: 2, borderRadius: 1, backgroundColor: '#FFFFFF', opacity: 0.5 },
-  row: { flexDirection: 'row', gap: 12 },
-  title: { color: INK, fontWeight: '700', textAlign: 'center' },
-  plate: { borderRadius: 22, borderCurve: 'continuous', backgroundColor: '#0000008C', borderWidth: 1, borderColor: '#FFFFFF2E', paddingHorizontal: 14, paddingVertical: 12 },
-  players: { flexDirection: 'row', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 8 },
-  player: { flex: 1, maxWidth: 76, alignItems: 'center', gap: 3 },
-  halo: { borderWidth: 3, borderRadius: 27, padding: 2 },
-  count: { position: 'absolute', right: -5, top: -4, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: '#FFD45C', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.5)' },
-  score: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  scoreLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#FFFFFF40' },
-  stamp: { alignSelf: 'center', borderWidth: 4, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 4 },
-  help: { backgroundColor: '#000000E8', paddingHorizontal: 24 },
-  step: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  stage: { flex: 1, overflow: 'hidden' },
+  body: { flex: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20, gap: 16 },
+  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 16 },
+  fit: { flex: 1, alignSelf: 'stretch' },
+  tray: { borderTopLeftRadius: 32, borderTopRightRadius: 32, borderCurve: 'continuous', paddingHorizontal: GUTTER, paddingTop: 18, gap: 14 },
+  bar: { position: 'absolute', left: GUTTER, right: GUTTER, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000024' },
+  players: { flexDirection: 'row', justifyContent: 'center' },
+  player: { flex: 1, maxWidth: 72, minHeight: 44, alignItems: 'center', gap: 3 },
+  ring: { borderWidth: 3, borderRadius: 27, padding: 2 },
+  badge: { position: 'absolute', top: -5, left: '50%', marginLeft: 8, minWidth: 24, height: 24, paddingHorizontal: 5, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  sheet: { alignSelf: 'stretch', borderRadius: 24, borderCurve: 'continuous', padding: 18, gap: 4 },
 });

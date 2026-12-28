@@ -133,8 +133,8 @@ npm run typecheck  # TypeScript
 | `src/game/sidequests.ts` | Fragen der Sidequests je Thema (Deutsch, Italienisch, Englisch) |
 | `src/games/content.ts` | Begriffe, Fragen und Aufgaben der Mini-Games je Thema |
 | `src/games/logic.ts` | Mini-Games: Namen, Farben, Anleitung und Regeln |
-| `src/games/icons.tsx`, `scenes.tsx`, `cards.tsx` | gezeichnete Symbole, Spielwelten und Spielkarten |
-| `src/games/ui.tsx` | Gerüst aller Mini-Games: Leiste, Tasten, Mitspieler, Übergabe |
+| `src/games/art.tsx`, `cards.tsx` | Zeichen der Mini-Games und Spielkarten |
+| `src/games/ui.tsx` | Gerüst aller Mini-Games: Farbfläche, Ablage, Mitspieler, Übergabe |
 | `scripts/make-sounds.js` | erzeugt die Geräusche in `assets/sounds` |
 | `src/games/*.tsx` | je ein Mini-Game |
 | `src/ui/Intro.tsx` | Startbildschirm: Zeichen, Name und Wellen |
