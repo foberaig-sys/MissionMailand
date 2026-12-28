@@ -104,10 +104,10 @@ App-Umschalter wegwischt, stoppt die Aufzeichnung bis zum nächsten Öffnen. Die
 Karte: [OpenFreeMap](https://openfreemap.org) mit Daten von OpenStreetMap.
 Die Quellenangabe auf Karte und Video ist Pflicht und muss stehen bleiben.
 
-## Avatare einsetzen
+## Avatare
 
-Sechs quadratische Bilder (am besten 512 × 512 px) als `assets/avatars/1.png` bis `6.png` ablegen und in
-`src/ui/avatars.ts` eintragen. Sie erscheinen dann überall in der App.
+Die Bilder liegen in `assets/avatars/`. Die App erkennt sie an den ersten zwei Buchstaben des Namens, zum Beispiel „Lu“ für
+Lukas oder Luki. Passt kein Bild, erscheint der Anfangsbuchstabe. Zuordnung: `src/ui/avatars.ts`.
 
 ## Entwicklung
 
