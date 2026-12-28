@@ -136,6 +136,7 @@ npm run typecheck  # TypeScript
 | `src/games/art.tsx`, `cards.tsx` | Zeichen der Mini-Games und Spielkarten |
 | `src/games/ui.tsx` | Gerüst aller Mini-Games: Farbfläche, Ablage, Mitspieler, Übergabe |
 | `scripts/make-sounds.js` | erzeugt die Geräusche in `assets/sounds` |
+| `src/games/sound.ts`, `replay.ts` | Geräusche laden und zuverlässig von vorn abspielen |
 | `src/games/*.tsx` | je ein Mini-Game |
 | `src/ui/Intro.tsx` | Startbildschirm: Zeichen, Name und Wellen |
 | `src/ui/logo.ts` | Zeichen der App, auch für App-Symbol und Startbild |
