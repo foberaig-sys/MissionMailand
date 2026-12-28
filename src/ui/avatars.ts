@@ -1,5 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 
+import { FACES } from './faces.generated';
+
 /** Bild je Person, erkannt an den ersten zwei Buchstaben des Namens. So passt es auch zu Spitznamen und auf jedem Platz. */
 const AVATARS: Record<string, ImageSourcePropType> = {
   el: require('../../assets/avatars/elissa.png'),
@@ -24,5 +26,7 @@ const FIGURES: Record<string, FigureImages> = {
 
 const keyOf = (name: string) => name.trim().slice(0, 2).toLowerCase();
 
+/** Dasselbe Bild klein als Daten-URL, fürs Video. */
+export const faceFor = (name: string): string | undefined => FACES[keyOf(name)];
 export const avatarFor = (name: string): ImageSourcePropType | undefined => AVATARS[keyOf(name)];
 export const figureFor = (name: string): FigureImages | undefined => FIGURES[keyOf(name)];

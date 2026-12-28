@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { CATEGORIES, DAYS, EVENTS } from '../game/content';
-import { effectOf, getEvent, playerName, signed } from '../game/game';
+import { currentDay, effectOf, getEvent, playerName, signed } from '../game/game';
 import { nextStep } from '../game/plan';
 import { useGame } from '../store';
 import { Button, Card, dismiss, PlayerPicker, Row, SectionTitle, Segments, Sheet } from '../ui/components';
@@ -16,7 +16,7 @@ export default function EntryScreen() {
   const theme = useTheme();
   const [day, setDay] = useState(() => {
     const guide = nextStep(state, new Date());
-    return guide.status === 'step' ? guide.step.day : guide.status === 'wait' ? guide.day - 1 : DAYS.length - 1;
+    return guide.status === 'step' ? guide.step.day : currentDay(new Date());
   });
   const [player, setPlayer] = useState(-1);
   const [selected, setSelected] = useState<string | null>(null);

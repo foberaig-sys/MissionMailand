@@ -5,11 +5,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { originText, turnOf } from '../game/ballot';
 import { DAYS } from '../game/content';
 import { isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type GameState, type StepResult } from '../game/game';
-import { CHALLENGES, challengeWhen, mostViolations, partSteps, PLAN, stepPosition, stepsOf, stepTitle, stepWhen, type Kind, type Part, type Step } from '../game/plan';
+import { CHALLENGES, challengeWhen, challengeProgress, challengeSkipped, mostViolations, partSteps, stepPosition, stepsOf, stepTitle, stepWhen, type Kind, type Part, type Step } from '../game/plan';
 import { teamName } from '../race/race';
 import { useRace } from '../race/store';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
+import { confirm } from '../ui/confirm';
 import { useNow } from '../ui/clock';
 import { Button, Card, dismiss, Footnote, HowTo, PlayerPicker, Row, SectionTitle, Sheet, TextButton } from '../ui/components';
 import { haptic } from '../ui/haptics';
@@ -40,19 +41,21 @@ function resultText(state: GameState, step: Step, result: StepResult): string {
 
 /** Eine Challenge: Anleitung, der aktuelle Schritt und alle Schritte im Überblick. */
 export default function ChallengeScreen() {
-  const { state, completeStep, undoStep } = useGame();
+  const { state, completeStep, undoStep, skipChallenge, resumeChallenge } = useGame();
   const theme = useTheme();
   const now = useNow();
   const params = useLocalSearchParams<{ day: string; kind: Kind; step?: string }>();
   const day = Math.max(0, Math.min(DAYS.length - 1, Number(params.day) || 0));
-  const kind = PLAN[day].includes(params.kind) ? params.kind : PLAN[day][0];
+  const kind: Kind = params.kind in CHALLENGES ? params.kind : 'mission';
+  const planned = state.plan[day].includes(kind);
   const info = CHALLENGES[kind];
   const steps = stepsOf(day, kind);
   const [chosen, setChosen] = useState<string | undefined>(params.step);
 
   const active = steps.find((s) => s.id === chosen) ?? steps.find((s) => !state.done[s.id]) ?? steps[0];
   const result = state.done[active.id];
-  const open = isOpen(state, day, now);
+  const open = planned && isOpen(state, day, now);
+  const skipped = challengeSkipped(state, day, kind);
 
   // Haben alle gezogen, schließt sich die Seite. Aufgelöst wird erst am Abend.
   const focused = useIsFocused();
@@ -72,6 +75,17 @@ export default function ChallengeScreen() {
     else dismiss();
   };
 
+  const skipAll = () =>
+    confirm(
+      `${info.title} überspringen?`,
+      'Seid ihr euch alle einig? Für alles, was noch offen ist, gibt es keine Punkte. Ihr könnt es später zurücknehmen.',
+      'Gemeinsam überspringen',
+      () => {
+        skipChallenge(day, kind);
+        dismiss();
+      },
+    );
+
   return (
     <Sheet title={DAYS[day].label}>
       <View style={styles.head}>
@@ -84,16 +98,23 @@ export default function ChallengeScreen() {
         </Text>
       </View>
 
-      {open && kind === 'race' && (
+      {open && !skipped && kind === 'race' && (
         <Button label="The Race öffnen" style={{ marginTop: 18 }} onPress={() => router.push('/race')} />
       )}
       {open && kind === 'word' && <Tally day={day} />}
-      {open ? (
+      {open && skipped ? (
+        <Card style={{ marginTop: 18 }}>
+          <View style={styles.action}>
+            <Text style={[type.headline, styles.centerText, { color: theme.text }]}>Ihr habt diese Challenge übersprungen.</Text>
+            <Button label="Doch spielen" kind="secondary" onPress={() => resumeChallenge(day, kind)} />
+          </View>
+        </Card>
+      ) : open ? (
         <Card style={{ marginTop: 18 }}>
           <View accessible style={[styles.active, { backgroundColor: theme.sun }]}>
             {active.player !== undefined && <Avatar player={active.player} size={48} />}
             <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[type.footnote, { color: theme.onSun }]}>{stepPosition(active)}</Text>
+              <Text style={[type.footnote, { color: theme.onSun }]}>{stepPosition(state.plan, active)}</Text>
               <Text style={[type.headline, { color: theme.onSun }]}>{stepTitle(state, active)}</Text>
             </View>
           </View>
@@ -113,9 +134,9 @@ export default function ChallengeScreen() {
                   drawing.current = true;
                   setChosen(undefined);
                 }} />
-              {!result && (
+              {!result && active.player !== undefined && (
                 <View style={styles.skip}>
-                  <TextButton label="Überspringen" onPress={() => finish({ skipped: true })} />
+                  <TextButton label={`Nur ${playerName(state, active.player)} überspringen`} onPress={() => finish({ skipped: true })} />
                 </View>
               )}
             </View>
@@ -123,9 +144,15 @@ export default function ChallengeScreen() {
         </Card>
       ) : (
         <>
-          <Footnote>Diese Challenge öffnet am {DAYS[day].label} um Mitternacht.</Footnote>
+          <Footnote>
+            {planned ? `Diese Challenge öffnet am ${DAYS[day].label} um Mitternacht.` : `Diese Challenge steht am ${DAYS[day].label} nicht im roten Faden.`}
+          </Footnote>
           {kind === 'race' && <Button label="The Race ausprobieren" kind="secondary" style={{ marginTop: 14 }} onPress={() => router.push('/race')} />}
         </>
+      )}
+
+      {open && !challengeProgress(state, day, kind).complete && (
+        <Button label="Challenge gemeinsam überspringen" kind="secondary" style={{ marginTop: 12 }} onPress={skipAll} />
       )}
 
       <SectionTitle>So geht’s</SectionTitle>

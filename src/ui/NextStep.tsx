@@ -35,7 +35,7 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
     <View style={styles.wrap}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Aktuelle Quest am ${DAYS[step.day].label}: ${CHALLENGES[step.kind].title}. ${stepTitle(state, step)}. ${stepPosition(step)}`}
+        accessibilityLabel={`Aktuelle Quest am ${DAYS[step.day].label}: ${CHALLENGES[step.kind].title}. ${stepTitle(state, step)}. ${stepPosition(state.plan, step)}`}
         onPress={() => onOpen(step.day, step.kind, step.id)}
         style={({ pressed }) => [styles.card, { backgroundColor: theme.sun }, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }]}>
         <Text maxFontSizeMultiplier={1.4} style={[type.subhead, color, { fontWeight: '600' }]}>
@@ -62,7 +62,7 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
           </Text>
         </View>
         <Text maxFontSizeMultiplier={1.4} style={[type.footnote, color, { textAlign: 'center' }]}>
-          {stepPosition(step)}
+          {stepPosition(state.plan, step)}
         </Text>
       </Pressable>
       {beside.length > 0 && (

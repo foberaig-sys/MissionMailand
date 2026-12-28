@@ -6,6 +6,7 @@ import { useGame } from '../../../store';
 import { Avatar } from '../../../ui/Avatar';
 import { Card, Footnote, Page, Row, SectionTitle } from '../../../ui/components';
 import { confirm } from '../../../ui/confirm';
+import { Symbol } from '../../../ui/Symbol';
 import { type, useTheme } from '../../../ui/theme';
 
 export default function PlayersScreen() {
@@ -22,9 +23,12 @@ export default function PlayersScreen() {
             onPress={() => router.push({ pathname: '/players/[id]', params: { id: player } })}
             style={({ pressed }) => [styles.tile, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
             <Avatar player={player} size={84} />
-            <Text numberOfLines={1} style={[type.headline, { color: theme.text }]}>
-              {playerName(state, player)}
-            </Text>
+            <View style={styles.name}>
+              <Text numberOfLines={1} style={[type.headline, { color: theme.text, flexShrink: 1 }]}>
+                {playerName(state, player)}
+              </Text>
+              <Symbol name="pencil" size={15} color={theme.thread} />
+            </View>
             <Text style={[type.footnote, { color: theme.secondary }]}>{pointsLabel(totalScore(state.log, player))}</Text>
           </Pressable>
         ))}
@@ -55,7 +59,7 @@ export default function PlayersScreen() {
           onPress={() =>
             confirm(
               'Spiel zurücksetzen?',
-              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen und PINs bleiben.',
+              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen, PINs und roter Faden bleiben.',
               'Zurücksetzen',
               reset,
             )
@@ -68,5 +72,6 @@ export default function PlayersScreen() {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   tile: { width: '48.3%', alignItems: 'center', gap: 4, paddingVertical: 18, paddingHorizontal: 8, borderRadius: 20, borderCurve: 'continuous' },
 });

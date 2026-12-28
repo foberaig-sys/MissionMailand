@@ -3,13 +3,18 @@ import type { Coord, Segment } from '../race';
 
 export type Marker = { lon: number; lat: number; label: string; tone: 'start' | 'target' | 'done' };
 
+/** Profilbild als Daten-URL; ohne Bild erscheint der Anfangsbuchstabe auf der Farbe. */
+export type Face = { initial: string; color: string; image?: string };
+
 export type VideoData = {
+  /** Die Personen des Teams. */
+  faces: Face[];
   team: string;
   total: string;
   /** Steht unter der Gesamtzeit. */
   totalNote: string;
   start: { name: string; coord: Coord };
-  stops: { name: string; time: string; /** Fehlt am Zielort, dort wird nichts aufgenommen. */ guide?: string; coord: Coord; segments: Segment[] }[];
+  stops: { name: string; time: string; /** Fehlt am Zielort, dort wird nichts aufgenommen. `face` zählt in `faces`. */ guide?: { name: string; face: number }; coord: Coord; segments: Segment[] }[];
   /** Nur für Tests ohne H.264. */
   codec?: 'avc' | 'vp9';
 };

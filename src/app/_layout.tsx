@@ -33,6 +33,7 @@ function Root() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="challenge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="mission" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plan" options={{ presentation: 'modal' }} />
         <Stack.Screen name="word" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
         <Stack.Screen name="quest" options={{ presentation: 'modal' }} />

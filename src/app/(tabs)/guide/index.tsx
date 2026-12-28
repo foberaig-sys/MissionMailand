@@ -15,7 +15,8 @@ const BASICS = [
   'Geheimmission und Verbotenes Wort laufen den ganzen Tag. Ihr erreicht sie darunter auch während anderer Challenges.',
   'Beim ersten Öffnen legt jede Person eine eigene PIN für ihre Missionen fest.',
   'Die App trägt die Punkte selbst ein. Falsche Anschuldigungen tragt ihr unter „Punkte“ von Hand ein.',
-  'Am letzten Tag kürt ihr im Finale den Sieger.',
+  'Den roten Faden könnt ihr auf der ersten Seite umbauen. Fehlt euch Zeit oder Lust, überspringt ihr eine Challenge gemeinsam.',
+  'Im Finale kürt ihr den Sieger.',
 ];
 
 export default function GuideScreen() {

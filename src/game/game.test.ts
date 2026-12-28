@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DAYS, EVENTS, LAST_DAY_MISSIONS, MISSIONS, REPLACEMENTS, TEST_MISSIONS, TEST_REPLACEMENT } from './content';
+import { DAYS, EVENTS, LAST_DAY_MISSIONS, MISSIONS, REPLACEMENTS, TEST_MISSIONS, TEST_REPLACEMENT, DEFAULT_PLAN } from './content';
 import * as game from './game';
 import * as plan from './plan';
 
@@ -92,6 +92,8 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
   const state: game.GameState = {
     phase: 'real',
     names: ['A', '', '', '', '', 'F'],
+    plan: [['race'], [], ['object', 'mission'], ['word', 'final']],
+    language: 'en',
     log: [entry(5, 'race-win')],
     swaps: { 5: 0 },
     pins: { 5: '0123' },
@@ -107,6 +109,8 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
   assert.deepEqual(game.parseState('{kaputt', before), game.emptyState());
   const broken = {
     names: 'x',
+    plan: [['race'], 'x'],
+    language: 'fr',
     log: [null, entry(9, 'race-win'), entry(0, 'wisdom-1')],
     swaps: { 9: 0, 1: 7 },
     pins: { 0: '12', 1: 1234, 9: '1234' },
@@ -171,23 +175,29 @@ test('Eintrags-Kennungen sind eindeutig', () => {
 });
 
 const complete = (state: game.GameState, step: plan.Step, result: game.StepResult = {}) => plan.completeStep(state, step, result);
-const finishDay = (state: game.GameState, day: number) => plan.daySteps(day).reduce((s, step) => complete(s, step), state);
+const finishDay = (state: game.GameState, day: number) => plan.daySteps(state.plan, day).reduce((s, step) => complete(s, step), state);
 
 test('Schritt-Kennungen sind eindeutig, vier Tage sind geplant', () => {
-  assert.equal(plan.PLAN.length, DAYS.length);
-  const ids = DAYS.flatMap((_, day) => plan.daySteps(day)).map((s) => s.id);
+  assert.equal(DEFAULT_PLAN.length, DAYS.length);
+  const ids = DAYS.flatMap((_, day) => plan.daySteps(DEFAULT_PLAN, day)).map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length);
 });
 
 test('Zeitplan: zehn Challenges, über die Reise durchnummeriert', () => {
-  assert.deepEqual(plan.PLAN, [
+  assert.deepEqual(DEFAULT_PLAN, [
     ['mission', 'object'],
     ['mission', 'race', 'word'],
     ['mission', 'object'],
     ['mission', 'word', 'final'],
   ]);
-  DAYS.forEach((_, day) => assert.deepEqual([...new Set(plan.daySteps(day).map((s) => s.kind))].sort(), [...plan.PLAN[day]].sort()));
-  assert.deepEqual(plan.ALL_CHALLENGES.map((c) => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const flow = (day: number) => [...new Set(plan.daySteps(DEFAULT_PLAN, day).map((s) => `${s.kind} ${s.part}`))];
+  assert.deepEqual(DAYS.map((_, day) => flow(day)), [
+    ['mission draw', 'mission reveal', 'object all'],
+    ['mission draw', 'word start', 'race all', 'mission reveal', 'word end'],
+    ['mission draw', 'mission reveal', 'object all'],
+    ['mission draw', 'word start', 'mission reveal', 'word end', 'final all'],
+  ]);
+  assert.deepEqual(plan.allChallenges(DEFAULT_PLAN).map((c) => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
 test('Anleitung nennt Challenge und Person', () => {
@@ -195,13 +205,13 @@ test('Anleitung nennt Challenge und Person', () => {
   const morning = new Date(2026, 11, 30, 9);
   const position = () => {
     const guide = plan.nextStep(state, morning);
-    return guide.status === 'step' ? plan.stepPosition(guide.step) : guide.status;
+    return guide.status === 'step' ? plan.stepPosition(state.plan, guide.step) : guide.status;
   };
   assert.equal(position(), 'Challenge 1 von 10 · Person 1 von 6');
   const draw = plan.partSteps(0, 'mission', 'draw');
   state = complete(complete(state, draw[0]), draw[1]);
   assert.equal(position(), 'Challenge 1 von 10 · Person 3 von 6');
-  assert.equal(plan.stepPosition(plan.partSteps(1, 'race', 'all')[0]), 'Challenge 4 von 10 · Alle zusammen');
+  assert.equal(plan.stepPosition(DEFAULT_PLAN, plan.partSteps(1, 'race', 'all')[0]), 'Challenge 4 von 10 · Alle zusammen');
   state = finishDay(state, 0);
   assert.deepEqual(plan.nextStep(state, morning), { status: 'wait', day: 1 });
 });
@@ -274,4 +284,44 @@ test('Tagespunkte ergeben zusammen immer den Gesamtstand, auch am Maximum', () =
   const days = DAYS.map((_, day) => game.dayScore(log, 0, day));
   assert.deepEqual(days, [1, 2, 1, 0]);
   assert.equal(days.reduce((a, b) => a + b), game.totalScore(log, 0));
+});
+
+test('Das Team überspringt eine ganze Challenge und nimmt sie wieder auf', () => {
+  const [first] = plan.partSteps(0, 'mission', 'draw');
+  let state = plan.skipChallenge(complete(real(), first), 0, 'mission');
+  assert.equal(plan.challengeProgress(state, 0, 'mission').complete, true);
+  assert.equal(plan.challengeSkipped(state, 0, 'mission'), true);
+  assert.deepEqual(state.done[first.id], {}, 'Gespieltes bleibt');
+  assert.equal(state.log.length, 0);
+  state = plan.resumeChallenge(state, 0, 'mission');
+  assert.deepEqual(state.done, { [first.id]: {} });
+  assert.equal(plan.challengeSkipped(finishDay(real(), 0), 0, 'mission'), false);
+});
+
+test('Roter Faden: hinzufügen, verschieben, entfernen', () => {
+  assert.deepEqual(plan.addable(DEFAULT_PLAN, 0), ['word'], 'The Race und Finale gibt es nur einmal');
+  assert.deepEqual(plan.addable(plan.withoutChallenge(DEFAULT_PLAN, 1, 'race'), 0), ['race', 'word']);
+  assert.deepEqual(plan.moveChallenge(DEFAULT_PLAN, 1, 'race', -1)![1], ['race', 'mission', 'word']);
+  const early = plan.moveChallenge(plan.moveChallenge(DEFAULT_PLAN, 1, 'race', -1)!, 1, 'race', -1)!;
+  assert.deepEqual([early[0], early[1]], [['mission', 'object', 'race'], ['mission', 'word']]);
+  const word = plan.moveChallenge(DEFAULT_PLAN, 1, 'word', 1)!;
+  assert.deepEqual([word[1], word[2]], [['mission', 'race'], ['word', 'mission', 'object']]);
+  assert.equal(plan.moveChallenge(DEFAULT_PLAN, 0, 'mission', -1), null);
+  assert.equal(plan.moveChallenge(DEFAULT_PLAN, 3, 'final', 1), null);
+  assert.deepEqual(plan.daySteps(early, 0).slice(-8).map((s) => s.kind), ['object', 'race', ...Array(6).fill('mission')], 'aufgelöst wird nach The Race');
+  assert.deepEqual(game.parsePlan([['race', 'race', 'x'], ['race'], [], ['final']]), [['race'], [], [], ['final']]);
+});
+
+test('Geänderter Faden löscht nur Ergebnisse, die keinen Platz mehr haben', () => {
+  let state = complete(real(), plan.partSteps(0, 'object', 'all')[0], { players: [1] });
+  state = complete(state, plan.partSteps(1, 'race', 'all')[0], { players: [0, 2, 3] });
+  state = { ...plan.setWord(state, 1, 'super'), swaps: { 4: 0 } };
+  const next = [['object'], ['mission'], [], []] as const;
+  assert.deepEqual(plan.lostChallenges(state, next).map((c) => `${c.day} ${c.kind}`), ['1 race', '1 word']);
+  const changed = plan.setPlan(state, next);
+  assert.deepEqual(changed.log.map((x) => x.event), ['object-dinner']);
+  assert.deepEqual([changed.words, changed.plan], [{}, next]);
+  assert.deepEqual(plan.nextStep(changed, new Date(2026, 11, 30, 9)), { status: 'wait', day: 1 });
+  assert.deepEqual(plan.nextStep(finishDay(changed, 1), new Date(2026, 11, 31, 13)), { status: 'end' }, 'leere Tage zählen nicht');
+  assert.deepEqual(game.startGame({ ...game.emptyState(), plan: next }).plan, next);
 });

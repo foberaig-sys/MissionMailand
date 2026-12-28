@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { DAYS } from '../../../game/content';
-import { ALL_CHALLENGES, CHALLENGES, challengeProgress, nextStep, PLAN, type Kind } from '../../../game/plan';
+import { allChallenges, CHALLENGES, challengeProgress, challengeSkipped, isDefaultPlan, nextStep, type Kind, type Plan } from '../../../game/plan';
 import { useGame } from '../../../store';
 import { useNow } from '../../../ui/clock';
 import { Footnote, Page, TextButton } from '../../../ui/components';
@@ -18,18 +18,23 @@ const HEAD = 52;
 const GAP = 12;
 const NODE = 60;
 const EDGE = 52;
+const EMPTY = 40;
 
-/** Oberkante jedes Tages und Mittelpunkt jeder Challenge. */
-const bands = PLAN.map((kinds, day) => ({
-  top: PLAN.slice(0, day).reduce((y, k) => y + HEAD + k.length * ROW + GAP, 0),
-  height: HEAD + kinds.length * ROW,
-}));
-const nodes = ALL_CHALLENGES.map((challenge, i) => ({
-  ...challenge,
-  y: bands[challenge.day].top + HEAD + (PLAN[challenge.day].indexOf(challenge.kind) + 0.5) * ROW - 8,
-  left: i % 2 === 0,
-}));
-const HEIGHT = bands[bands.length - 1].top + bands[bands.length - 1].height;
+/** Oberkante jedes Tages und Mittelpunkt jeder Challenge. Ein leerer Tag ist nur eine Zeile hoch. */
+function layout(plan: Plan) {
+  const height = (kinds: readonly Kind[]) => HEAD + (kinds.length * ROW || EMPTY);
+  const bands = plan.map((kinds, day) => ({
+    top: plan.slice(0, day).reduce((y, k) => y + height(k) + GAP, 0),
+    height: height(kinds),
+  }));
+  const nodes = allChallenges(plan).map((challenge, i) => ({
+    ...challenge,
+    y: bands[challenge.day].top + HEAD + (plan[challenge.day].indexOf(challenge.kind) + 0.5) * ROW - 8,
+    left: i % 2 === 0,
+  }));
+  const last = bands[bands.length - 1];
+  return { bands, nodes, total: last.top + last.height };
+}
 
 const open = (day: number, kind: Kind, step?: string) =>
   router.push({ pathname: '/challenge', params: { day, kind, ...(step ? { step } : {}) } });
@@ -40,17 +45,27 @@ export default function ProgressScreen() {
   const theme = useTheme();
   const guide = nextStep(state, useNow());
   const [width, setWidth] = useState(0);
+  const { bands, nodes, total } = useMemo(() => layout(state.plan), [state.plan]);
   const x = (left: boolean) => (left ? EDGE : width - EDGE);
 
   return (
     <Page>
       <NextStep guide={guide} onOpen={open} />
-      <View style={{ height: HEIGHT, marginTop: 20 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/plan')}
+        style={({ pressed }) => [styles.edit, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
+        <Symbol name="slider.horizontal.3" size={20} color={theme.thread} />
+        <Text style={[type.headline, { color: theme.text, flex: 1 }]}>Roten Faden anpassen</Text>
+        <Text style={[type.subhead, { color: theme.secondary }]}>{isDefaultPlan(state.plan) ? 'Standard' : 'Eigener'}</Text>
+        <Symbol name="chevron.right" size={13} color={theme.secondary} />
+      </Pressable>
+      <View style={{ height: total, marginTop: 12 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {bands.map(({ top, height }, day) => (
           <View key={day} style={[styles.band, { top, height, backgroundColor: theme.card }]} />
         ))}
         {width > 0 && (
-          <Svg width={width} height={HEIGHT} style={StyleSheet.absoluteFill}>
+          <Svg width={width} height={total} style={StyleSheet.absoluteFill}>
             {nodes.slice(1).map((to, i) => {
               const from = nodes[i];
               const middle = (from.y + to.y) / 2;
@@ -73,6 +88,9 @@ export default function ProgressScreen() {
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[type.headline, styles.headText, { color: theme.text, backgroundColor: theme.card }]}>
               {DAYS[day].opens.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' })}
             </Text>
+            {state.plan[day].length === 0 && (
+              <Text style={[type.subhead, styles.free, { color: theme.secondary, backgroundColor: theme.card }]}>Keine Challenge geplant</Text>
+            )}
             <View style={{ backgroundColor: theme.card, borderRadius: 14, paddingHorizontal: 8 }}>
               <TextButton label="Punkte" onPress={() => router.push({ pathname: '/day-points', params: { day } })} />
             </View>
@@ -80,24 +98,25 @@ export default function ProgressScreen() {
         ))}
         {nodes.map(({ day, kind, number, y, left }) => {
           const { complete } = challengeProgress(state, day, kind);
+          const skipped = challengeSkipped(state, day, kind);
           const isNow = guide.status === 'step' && guide.step.day === day && guide.step.kind === kind;
           const info = CHALLENGES[kind];
           return (
             <Pressable
               key={number}
               accessibilityRole="button"
-              accessibilityLabel={`Challenge ${number}: ${info.title}, ${DAYS[day].label}${complete ? ', erledigt' : isNow ? ', jetzt' : ''}`}
+              accessibilityLabel={`Challenge ${number}: ${info.title}, ${DAYS[day].label}${skipped ? ', übersprungen' : complete ? ', erledigt' : isNow ? ', jetzt' : ''}`}
               onPress={() => open(day, kind)}
               style={({ pressed }) => [styles.node, { top: y - NODE / 2, flexDirection: left ? 'row' : 'row-reverse' }, pressed && { opacity: 0.6 }]}>
-              <Stop state={complete ? 'done' : isNow ? 'now' : 'open'} size={NODE} number={number} />
+              <Stop state={skipped ? 'skipped' : complete ? 'done' : isNow ? 'now' : 'open'} size={NODE} number={number} />
               <View style={[styles.label, { alignItems: left ? 'flex-start' : 'flex-end' }]}>
                 <Text maxFontSizeMultiplier={1.3} style={[type.headline, { color: theme.text, textAlign: left ? 'left' : 'right' }]}>
                   {info.title}
                 </Text>
                 <View style={styles.status}>
-                  <Symbol name={complete ? 'checkmark.circle.fill' : info.symbol} size={15} color={complete || isNow ? theme.thread : theme.secondary} />
+                  <Symbol name={skipped ? 'forward.end.fill' : complete ? 'checkmark.circle.fill' : info.symbol} size={15} color={(complete && !skipped) || isNow ? theme.thread : theme.secondary} />
                   <Text maxFontSizeMultiplier={1.3} style={[type.footnote, { color: isNow ? theme.thread : theme.secondary }]}>
-                    {complete ? 'Erledigt' : isNow ? 'Jetzt' : info.points}
+                    {skipped ? 'Übersprungen' : complete ? 'Erledigt' : isNow ? 'Jetzt' : info.points}
                   </Text>
                 </View>
               </View>
@@ -108,7 +127,7 @@ export default function ProgressScreen() {
       {state.phase === 'test' && (
         <Footnote>
           Testmodus: Alle Tage sind offen und zeigen Testmissionen. Am {DAYS[0].label} um Mitternacht startet das echte Spiel. Punkte,
-          Fortschritt und PINs aus dem Test werden dann gelöscht, die Namen bleiben.
+          Fortschritt und PINs aus dem Test werden dann gelöscht, Namen und roter Faden bleiben.
         </Footnote>
       )}
     </Page>
@@ -116,6 +135,8 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
+  edit: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, marginTop: 12, paddingHorizontal: 16, borderRadius: 18, borderCurve: 'continuous' },
+  free: { position: 'absolute', left: 10, top: 40 },
   band: { position: 'absolute', left: 0, right: 0, borderRadius: 24, borderCurve: 'continuous' },
   head: { position: 'absolute', left: 8, right: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headText: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14, overflow: 'hidden' },

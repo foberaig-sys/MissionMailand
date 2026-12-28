@@ -1,47 +1,102 @@
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { SIDEQUESTS } from '../game/sidequests';
 import { useGame } from '../store';
-import { Button, dismiss, Sheet } from '../ui/components';
+import { Button, Segments, Sheet } from '../ui/components';
 import { haptic } from '../ui/haptics';
-import { type, useTheme } from '../ui/theme';
+import { Symbol } from '../ui/Symbol';
+import { GUTTER, type, useTheme } from '../ui/theme';
 
-/** Eine Frage, groß genug, um sie Passanten hinzuhalten. */
+const GAP = 12;
+/** So weit schaut die nächste Karte ins Bild, damit man das Wischen erkennt. */
+const PEEK = 18;
+
+/** Eine Sidequest: ihre Fragen als große Karteikarten zum Durchwischen und Herzeigen. */
 export default function QuestScreen() {
-  const { state, toggleQuest } = useGame();
+  const { state, toggleQuest, setLanguage } = useGame();
   const theme = useTheme();
+  const window = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const group = SIDEQUESTS.find((g) => g.quests.some((q) => q.id === id)) ?? SIDEQUESTS[0];
-  const quest = group.quests.find((q) => q.id === id) ?? group.quests[0];
+  const group = SIDEQUESTS.find((g) => g.id === id) ?? SIDEQUESTS[0];
+  const { quests } = group;
+  // Beginnt bei der ersten offenen Frage.
+  const [first] = useState(() => Math.max(0, quests.findIndex((q) => !state.side.includes(q.id))));
+  const [index, setIndex] = useState(first);
+  const deck = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const placed = useRef(false);
+
+  const width = window.width - 2 * (GUTTER + PEEK);
+  const step = width + GAP;
+  const height = Math.max(300, Math.min(480, window.height * 0.5));
+  const quest = quests[index];
   const done = state.side.includes(quest.id);
+  const { language } = state;
+
   return (
     <Sheet
       title={group.title}
-      close="Zurück"
       footer={
         <Button
           label={done ? 'Wieder offen' : 'Erledigt'}
           kind={done ? 'secondary' : 'primary'}
           onPress={() => {
             toggleQuest(quest.id);
+            if (done) return;
             haptic.success();
-            dismiss();
+            if (index < quests.length - 1) deck.current?.scrollTo({ x: (index + 1) * step, y: 0, animated: true });
           }}
         />
       }>
-      <View style={[styles.sign, { backgroundColor: theme.sun }]}>
-        <Text accessibilityLanguage="it" style={[type.largeTitle, { color: theme.onSun }]}>
-          {quest.it}
-        </Text>
-        <Text style={[type.headline, { color: theme.onSun }]}>{quest.text}</Text>
-      </View>
-      <Text style={[type.body, styles.how, { color: theme.text }]}>{group.how}</Text>
+      <Segments options={['Italienisch', 'Englisch']} value={language === 'it' ? 0 : 1} onChange={(i) => setLanguage(i ? 'en' : 'it')} />
+      <ScrollView
+        ref={deck}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        decelerationRate="fast"
+        disableIntervalMomentum
+        snapToInterval={step}
+        onContentSizeChange={() => {
+          if (placed.current) return;
+          placed.current = true;
+          deck.current?.scrollTo({ x: first * step, y: 0, animated: false });
+        }}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const at = Math.max(0, Math.min(quests.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+          if (at === index) return;
+          haptic.select();
+          setIndex(at);
+        }}
+        style={styles.deck}
+        contentContainerStyle={{ paddingHorizontal: GUTTER + PEEK, gap: GAP }}>
+        {quests.map((q, i) => (
+          <View key={q.id} accessible style={[styles.card, { width, minHeight: height, backgroundColor: theme.sun }]}>
+            <View style={styles.top}>
+              <Text style={[type.subhead, { color: theme.onSun, fontWeight: '600' }]}>
+                {i + 1} von {quests.length}
+              </Text>
+              {state.side.includes(q.id) && <Symbol name="checkmark.circle.fill" size={26} color={theme.onSun} />}
+            </View>
+            <Text accessibilityLanguage={language} maxFontSizeMultiplier={1.3} style={[type.largeTitle, styles.question, { color: theme.onSun }]}>
+              {q[language]}
+            </Text>
+            <Text maxFontSizeMultiplier={1.3} style={[type.headline, { color: theme.onSun }]}>
+              {q.text}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+      <Text style={[type.body, styles.how, { color: theme.secondary }]}>{group.how}</Text>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sign: { gap: 16, padding: 24, minHeight: 240, justifyContent: 'center', borderRadius: 28, borderCurve: 'continuous' },
-  how: { paddingHorizontal: 4, marginTop: 20 },
+  deck: { marginHorizontal: -GUTTER, marginTop: 18, flexGrow: 0 },
+  card: { padding: 24, gap: 14, borderRadius: 28, borderCurve: 'continuous' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 28 },
+  question: { flex: 1, paddingTop: 12 },
+  how: { paddingHorizontal: 4, marginTop: 18, textAlign: 'center' },
 });

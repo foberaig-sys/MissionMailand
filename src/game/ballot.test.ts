@@ -27,7 +27,8 @@ test('Ohne doppeltes Wort beginnt die Abstimmung wieder bei der ersten Person', 
   const s = write(SIX);
   assert.equal(s.words[DAY], undefined);
   assert.deepEqual(turnOf(s, DAY), { round: 'vote', player: 0 });
-  assert.deepEqual(choicesFor(s, DAY, 1).map((c) => c.word), ['geil', 'Handy', 'Pizza', 'super', 'zebra']);
+  assert.deepEqual(choicesFor(s, DAY, 1).map((c) => c.word), ['geil', 'Handy', 'Oida', 'Pizza', 'super', 'zebra']);
+  assert.deepEqual(choicesFor(s, DAY, 1).filter((c) => c.own).map((c) => c.word), ['Oida']);
   assert.equal(castVote(s, DAY, 0, 0, 0), s, 'eigenes Wort ist nicht wählbar');
   assert.equal(castVote(s, DAY, 3, 0, 0), s, 'nur wer dran ist');
 });

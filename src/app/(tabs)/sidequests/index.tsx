@@ -1,45 +1,48 @@
 import { router } from 'expo-router';
-import { Fragment } from 'react';
-import { Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SIDEQUESTS } from '../../../game/sidequests';
 import { useGame } from '../../../store';
-import { Card, Footnote, Page, Row, SectionTitle } from '../../../ui/components';
+import { Footnote, Page } from '../../../ui/components';
 import { Symbol } from '../../../ui/Symbol';
 import { type, useTheme } from '../../../ui/theme';
 
+/** Nur die Namen der Sidequests. Die Fragen stehen eine Ebene tiefer. */
 export default function SidequestsScreen() {
   const { state } = useGame();
   const theme = useTheme();
   return (
     <Page>
-      <Text style={[type.body, { color: theme.secondary, paddingHorizontal: 4 }]}>
-        Straßenumfragen für zwischendurch, an jedem Tag spielbar. Tippt eine Frage an, um sie groß auf Italienisch zu zeigen.
-      </Text>
-      {SIDEQUESTS.map((group) => (
-        <Fragment key={group.title}>
-          <SectionTitle detail={`${group.quests.filter((q) => state.side.includes(q.id)).length} von ${group.quests.length}`}>
-            {group.title}
-          </SectionTitle>
-          <Card inset={52}>
-            {group.quests.map((quest) => {
-              const done = state.side.includes(quest.id);
-              return (
-                <Row
-                  key={quest.id}
-                  title={quest.text}
-                  subtitle={quest.it}
-                  leading={<Symbol name={done ? 'checkmark.circle.fill' : 'circle'} size={24} color={done ? theme.thread : theme.secondary} />}
-                  chevron
-                  onPress={() => router.push({ pathname: '/quest', params: { id: quest.id } })}
-                />
-              );
-            })}
-          </Card>
-          <Footnote>{group.how}</Footnote>
-        </Fragment>
-      ))}
-      <Footnote>Sidequests laufen nur zum Spaß und ändern nichts am Punktestand.</Footnote>
+      <View style={{ gap: 12 }}>
+        {SIDEQUESTS.map((group) => {
+          const done = group.quests.filter((q) => state.side.includes(q.id)).length;
+          return (
+            <Pressable
+              key={group.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${group.title}, ${done} von ${group.quests.length} erledigt`}
+              onPress={() => router.push({ pathname: '/quest', params: { id: group.id } })}
+              style={({ pressed }) => [styles.card, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
+              <View style={[styles.icon, { backgroundColor: theme.sun }]}>
+                <Symbol name={group.symbol} size={28} color={theme.onSun} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[type.title2, { color: theme.text }]}>{group.title}</Text>
+                <Text style={[type.subhead, { color: theme.secondary }]}>
+                  {done} von {group.quests.length} erledigt
+                </Text>
+              </View>
+              <Symbol name="chevron.right" size={15} color={theme.secondary} />
+            </Pressable>
+          );
+        })}
+      </View>
+      <Footnote>Straßenumfragen für zwischendurch, an jedem Tag spielbar. Sie laufen nur zum Spaß und ändern nichts am Punktestand.</Footnote>
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18, minHeight: 104, borderRadius: 24, borderCurve: 'continuous' },
+  icon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+});

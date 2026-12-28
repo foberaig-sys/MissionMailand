@@ -1,8 +1,8 @@
-// Der Ablauf der Reise: welche Challenge an welchem Tag, in welchen Schritten, und was als Nächstes kommt.
-// Zum Verschieben einer Challenge sind PLAN und FLOW gemeinsam zu ändern.
+// Der Ablauf der Reise: in welchen Schritten die Challenges eines Tages laufen und was als Nächstes kommt.
+// Welche Challenge an welchem Tag dran ist, steht im Spielstand (state.plan), der Standard in content.ts.
 import type { SFSymbol } from 'sf-symbols-typescript';
 
-import { DAYS } from './content';
+import { DAYS, DEFAULT_PLAN, KINDS, ONCE, type Kind, type Plan } from './content';
 import {
   currentDay,
   missionFor,
@@ -14,33 +14,25 @@ import {
   type WordOrigin,
 } from './game';
 
-export type Kind = 'mission' | 'object' | 'race' | 'word' | 'final';
 /** Abschnitt einer Challenge. Missionen und Wort laufen zwischen Beginn und Auflösung im Hintergrund. */
 export type Part = 'draw' | 'reveal' | 'start' | 'end' | 'all';
 
-/** Reihenfolge der Abschnitte je Tag. */
-const FLOW: readonly (readonly [Kind, Part][])[] = [
-  [['mission', 'draw'], ['mission', 'reveal'], ['object', 'all']],
-  [['mission', 'draw'], ['word', 'start'], ['race', 'all'], ['mission', 'reveal'], ['word', 'end']],
-  [['mission', 'draw'], ['mission', 'reveal'], ['object', 'all']],
-  [['mission', 'draw'], ['word', 'start'], ['mission', 'reveal'], ['word', 'end'], ['final', 'all']],
-];
+const PARTS: Record<Kind, readonly Part[]> = {
+  mission: ['draw', 'reveal'],
+  word: ['start', 'end'],
+  object: ['all'],
+  race: ['all'],
+  final: ['all'],
+};
 
-/** Challenges je Tag, so wie sie angezeigt und nummeriert werden. */
-export const PLAN: readonly (readonly Kind[])[] = [
-  ['mission', 'object'],
-  ['mission', 'race', 'word'],
-  ['mission', 'object'],
-  ['mission', 'word', 'final'],
-];
+export type Challenge = { day: number; kind: Kind; number: number };
 
 /** Alle Challenges der Reise. Die Nummer zählt über alle Tage durch. */
-export const ALL_CHALLENGES: readonly { day: number; kind: Kind; number: number }[] = PLAN.flatMap((kinds, day) =>
-  kinds.map((kind) => ({ day, kind })),
-).map((challenge, i) => ({ ...challenge, number: i + 1 }));
+export const allChallenges = (plan: Plan): Challenge[] =>
+  plan.flatMap((kinds, day) => kinds.map((kind) => ({ day, kind }))).map((challenge, i) => ({ ...challenge, number: i + 1 }));
 
-export const challengeNumber = (day: number, kind: Kind) =>
-  ALL_CHALLENGES.find((c) => c.day === day && c.kind === kind)?.number ?? 0;
+export const challengeNumber = (plan: Plan, day: number, kind: Kind) =>
+  allChallenges(plan).find((c) => c.day === day && c.kind === kind)?.number ?? 0;
 
 type ChallengeInfo = {
   title: string;
@@ -68,7 +60,7 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
     ],
   },
   object: {
-    title: 'Verfluchtes Objekt',
+    title: 'Paranoia',
     points: '−1',
     symbol: 'flame.fill',
     how: ['Schaut beim Abendessen nach, wer das verfluchte Objekt gerade bei sich hat.', 'Diese Person verliert 1 Punkt.'],
@@ -122,6 +114,8 @@ export const challengeWhen = (kind: Kind) => (CHALLENGES[kind].background ? 'Den
 
 export type Step = { id: string; day: number; kind: Kind; part: Part; player?: number };
 
+export type { Kind, Plan };
+
 const everyone = Array.from({ length: PLAYER_COUNT }, (_, i) => i);
 
 /** Die Kennung wird gespeichert und darf sich nicht ändern. */
@@ -130,8 +124,25 @@ export const partSteps = (day: number, kind: Kind, part: Part): Step[] =>
     ? everyone.map((player) => ({ id: `${day}/${kind}/${part}/${player}`, day, kind, part, player }))
     : [{ id: `${day}/${kind}/${part}`, day, kind, part }];
 
-export const daySteps = (day: number) => FLOW[day].flatMap(([kind, part]) => partSteps(day, kind, part));
-export const stepsOf = (day: number, kind: Kind) => daySteps(day).filter((s) => s.kind === kind);
+export const stepsOf = (day: number, kind: Kind) => PARTS[kind].flatMap((part) => partSteps(day, kind, part));
+
+/**
+ * Schritte eines Tages in Spielreihenfolge. Was den ganzen Tag läuft, beginnt am Morgen und wird am Abend aufgelöst,
+ * nach The Race und vor allem, was im Faden danach kommt.
+ */
+export function daySteps(plan: Plan, day: number): Step[] {
+  const kinds = plan[day];
+  const running = kinds.filter((k) => CHALLENGES[k].background);
+  const single = kinds.filter((k) => !CHALLENGES[k].background);
+  const evening = single.indexOf('race') + 1;
+  const all = (list: readonly Kind[]) => list.flatMap((kind) => partSteps(day, kind, 'all'));
+  return [
+    ...running.flatMap((kind) => partSteps(day, kind, PARTS[kind][0])),
+    ...all(single.slice(0, evening)),
+    ...running.flatMap((kind) => partSteps(day, kind, PARTS[kind][1])),
+    ...all(single.slice(evening)),
+  ];
+}
 
 export type Progress = { done: number; total: number; complete: boolean };
 
@@ -140,7 +151,10 @@ const progress = (state: GameState, steps: Step[]): Progress => {
   return { done, total: steps.length, complete: done === steps.length };
 };
 export const challengeProgress = (state: GameState, day: number, kind: Kind) => progress(state, stepsOf(day, kind));
-export const dayProgress = (state: GameState, day: number) => progress(state, daySteps(day));
+
+/** Gemeinsam übersprungen: Der letzte Abschnitt wurde von niemandem gespielt. */
+export const challengeSkipped = (state: GameState, day: number, kind: Kind) =>
+  challengeProgress(state, day, kind).complete && partSteps(day, kind, PARTS[kind].at(-1)!).every((s) => state.done[s.id].skipped);
 
 export type Guide = { status: 'step'; step: Step } | { status: 'wait'; day: number } | { status: 'end' };
 
@@ -151,22 +165,24 @@ export function nextStep(state: GameState, now: Date): Guide {
   const open = (steps: Step[]) => steps.find((s) => !state.done[s.id]);
   if (state.phase === 'test') {
     // Im Test lässt sich die ganze Reise am Stück durchspielen.
-    const step = open(DAYS.flatMap((_, day) => daySteps(day)));
+    const step = open(DAYS.flatMap((_, day) => daySteps(state.plan, day)));
     return step ? { status: 'step', step } : { status: 'end' };
   }
   const today = currentDay(now);
   const leftover =
     today > 0 && now.getHours() < CATCH_UP_UNTIL_HOUR
-      ? open(daySteps(today - 1).filter((s) => s.part !== 'draw' && s.part !== 'start'))
+      ? open(daySteps(state.plan, today - 1).filter((s) => s.part !== 'draw' && s.part !== 'start'))
       : undefined;
-  const step = leftover ?? open(daySteps(today));
+  const step = leftover ?? open(daySteps(state.plan, today));
   if (step) return { status: 'step', step };
-  return today < DAYS.length - 1 ? { status: 'wait', day: today + 1 } : { status: 'end' };
+  // Leere Tage überspringen.
+  const next = state.plan.findIndex((kinds, day) => day > today && kinds.length > 0);
+  return next > 0 ? { status: 'wait', day: next } : { status: 'end' };
 }
 
 /** Hintergrund-Challenges des Tages, die neben dem aktuellen Schritt erreichbar bleiben. */
 export const alongside = (state: GameState, step: Step): Kind[] =>
-  PLAN[step.day].filter(
+  state.plan[step.day].filter(
     (kind) => CHALLENGES[kind].background && kind !== step.kind && !challengeProgress(state, step.day, kind).complete,
   );
 
@@ -189,8 +205,8 @@ export function stepTitle(state: GameState, step: Step): string {
 export const stepWhen = (step: Step) => WHEN[step.kind][step.part] ?? '';
 
 /** „Challenge 3 von 10 · Person 2 von 6“ */
-export function stepPosition(step: Step): string {
-  const challenge = `Challenge ${challengeNumber(step.day, step.kind)} von ${ALL_CHALLENGES.length}`;
+export function stepPosition(plan: Plan, step: Step): string {
+  const challenge = `Challenge ${challengeNumber(plan, step.day, step.kind)} von ${allChallenges(plan).length}`;
   return `${challenge} · ${step.player === undefined ? 'Alle zusammen' : `Person ${step.player + 1} von ${PLAYER_COUNT}`}`;
 }
 
@@ -238,6 +254,62 @@ export function completeStep(state: GameState, step: Step, result: StepResult): 
     step: step.id,
   }));
   return { ...clean, done: { ...clean.done, [step.id]: result }, log: [...clean.log, ...entries] };
+}
+
+/** Das ganze Team lässt eine Challenge aus. Schon Gespieltes bleibt, alles Offene gilt als übersprungen. */
+export const skipChallenge = (state: GameState, day: number, kind: Kind): GameState =>
+  stepsOf(day, kind)
+    .filter((step) => !state.done[step.id])
+    .reduce((s, step) => completeStep(s, step, { skipped: true }), state);
+
+/** Macht das Überspringen rückgängig. */
+export const resumeChallenge = (state: GameState, day: number, kind: Kind): GameState =>
+  stepsOf(day, kind)
+    .filter((step) => state.done[step.id]?.skipped)
+    .reduce((s, step) => undoStep(s, step.id), state);
+
+export const isDefaultPlan = (plan: Plan) => JSON.stringify(plan) === JSON.stringify(DEFAULT_PLAN);
+
+/** Was sich an diesem Tag noch hinzufügen lässt: jede Challenge einmal am Tag, The Race und Finale einmal pro Reise. */
+export const addable = (plan: Plan, day: number): Kind[] =>
+  KINDS.filter((kind) => !plan[day].includes(kind) && !(ONCE.includes(kind) && plan.some((kinds) => kinds.includes(kind))));
+
+export const withChallenge = (plan: Plan, day: number, kind: Kind): Plan => plan.map((kinds, i) => (i === day ? [...kinds, kind] : kinds));
+export const withoutChallenge = (plan: Plan, day: number, kind: Kind): Plan =>
+  plan.map((kinds, i) => (i === day ? kinds.filter((k) => k !== kind) : kinds));
+
+/** Eine Stelle nach oben (-1) oder unten (1). Am Rand geht es in den nächsten Tag, der sie noch nicht hat; sonst null. */
+export function moveChallenge(plan: Plan, day: number, kind: Kind, by: -1 | 1): Plan | null {
+  const from = plan[day].indexOf(kind);
+  const to = from + by;
+  if (to >= 0 && to < plan[day].length) {
+    const kinds = [...plan[day]];
+    [kinds[from], kinds[to]] = [kinds[to], kinds[from]];
+    return plan.map((k, i) => (i === day ? kinds : k));
+  }
+  let target = day + by;
+  while (plan[target]?.includes(kind)) target += by;
+  if (!plan[target]) return null;
+  return withoutChallenge(plan, day, kind).map((k, i) => (i === target ? (by > 0 ? [kind, ...k] : [...k, kind]) : k));
+}
+
+const started = (state: GameState, day: number, kind: Kind) =>
+  stepsOf(day, kind).some((s) => state.done[s.id]) || (kind === 'word' && (!!state.ballots[day] || !!state.words[day]));
+
+/** Begonnene Challenges, die mit dem neuen Faden von ihrem Tag verschwinden. */
+export const lostChallenges = (state: GameState, plan: Plan): Challenge[] =>
+  allChallenges(state.plan).filter(({ day, kind }) => !plan[day].includes(kind) && started(state, day, kind));
+
+/** Setzt den roten Faden. Ergebnisse und Punkte verschwundener Challenges werden gelöscht. */
+export function setPlan(state: GameState, plan: Plan): GameState {
+  const clean = lostChallenges(state, plan).reduce((s, { day, kind }) => {
+    const next = stepsOf(day, kind).reduce((x, step) => undoStep(x, step.id), s);
+    if (kind === 'mission') return { ...next, swaps: Object.fromEntries(Object.entries(next.swaps).filter(([, d]) => d !== day)) };
+    if (kind !== 'word') return next;
+    const { [day]: _word, ...words } = next.words;
+    return { ...next, words };
+  }, state);
+  return { ...clean, plan };
 }
 
 /** Setzt das Wort; schon gezählte Verstöße bleiben beim Ändern erhalten. */

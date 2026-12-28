@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CATEGORIES, DAYS } from '../../../game/content';
 import { categoryScores, dayScore, playerName, PLAYER_COUNT, pointsLabel, signed, standings, type GameState } from '../../../game/game';
@@ -7,6 +8,7 @@ import { partSteps } from '../../../game/plan';
 import { useGame } from '../../../store';
 import { Avatar } from '../../../ui/Avatar';
 import { Card, Footnote, Page, Points, Row, SectionTitle } from '../../../ui/components';
+import { Symbol } from '../../../ui/Symbol';
 import { type, useTheme } from '../../../ui/theme';
 
 /** Stand der Mission, ohne etwas über ihren Inhalt zu verraten. */
@@ -25,13 +27,19 @@ export default function PlayerScreen() {
   const theme = useTheme();
   const player = Math.max(0, Math.min(PLAYER_COUNT - 1, Number(useLocalSearchParams<{ id: string }>().id) || 0));
   const standing = standings(state.log).find((s) => s.player === player)!;
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [editing, setEditing] = useState(false);
   const swapDay = state.swaps[player];
 
   return (
     <Page>
       <View style={styles.head}>
         <Avatar player={player} size={112} />
+        <View style={{ alignSelf: 'stretch' }}>
         <TextInput
+          ref={input}
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
           accessibilityLabel={`Name von Person ${player + 1}`}
           autoCapitalize="words"
           autoComplete="off"
@@ -45,6 +53,12 @@ export default function PlayerScreen() {
           style={[type.title2, styles.name, { color: theme.text, backgroundColor: theme.card }]}
           value={state.names[player]}
         />
+        {!editing && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Name ändern" onPress={() => input.current?.focus()} style={styles.pencil}>
+            <Symbol name="pencil" size={20} color={theme.thread} />
+          </Pressable>
+        )}
+        </View>
         <Text style={[type.subhead, { color: theme.secondary }]}>
           Platz {standing.rank} von {PLAYER_COUNT} · {pointsLabel(standing.total)}
         </Text>
@@ -58,7 +72,7 @@ export default function PlayerScreen() {
             <Row
               key={day.label}
               title={day.opens.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' })}
-              subtitle={`Mission: ${missionStatus(state, player, i)}`}
+              subtitle={state.plan[i].includes('mission') ? `Mission: ${missionStatus(state, player, i)}` : 'Keine Mission geplant'}
               trailing={<Points value={signed(points)} muted={points === 0} />}
             />
           );
@@ -95,5 +109,6 @@ export default function PlayerScreen() {
 
 const styles = StyleSheet.create({
   head: { alignItems: 'center', gap: 12, paddingTop: 8 },
-  name: { alignSelf: 'stretch', textAlign: 'center', minHeight: 52, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 16 },
+  name: { alignSelf: 'stretch', textAlign: 'center', minHeight: 52, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 48 },
+  pencil: { position: 'absolute', right: 2, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
 });

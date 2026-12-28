@@ -1,14 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { choicesFor, originText, sameWordKey, turnOf, WORD_LENGTH } from '../game/ballot';
 import { DAYS } from '../game/content';
 import { isOpen, playerName, PLAYER_COUNT } from '../game/game';
-import { partSteps, PLAN } from '../game/plan';
+import { partSteps } from '../game/plan';
 import { useGame } from '../store';
 import { useNow } from '../ui/clock';
-import { Button, Card, dismiss, Footnote, Row, Sheet, TextButton } from '../ui/components';
+import { Button, dismiss, Footnote, Sheet, TextButton } from '../ui/components';
 import { confirm } from '../ui/confirm';
 import { Figure } from '../ui/Figure';
 import { haptic } from '../ui/haptics';
@@ -39,7 +39,7 @@ export default function WordScreen() {
     </Text>
   );
 
-  if (!PLAN[day].includes('word') || !isOpen(state, day, now)) {
+  if (!state.plan[day].includes('word') || !isOpen(state, day, now)) {
     return (
       <Sheet title="Verbotenes Wort">
         <View style={styles.center}>
@@ -153,7 +153,7 @@ function Write({ onSubmit }: { onSubmit: (word: string) => void }) {
   );
 }
 
-function Vote({ choices, onSubmit }: { choices: { word: string; id: number }[]; onSubmit: (choice: number) => void }) {
+function Vote({ choices, onSubmit }: { choices: { word: string; id: number; own: boolean }[]; onSubmit: (choice: number) => void }) {
   const theme = useTheme();
   const [choice, setChoice] = useState<number>();
   return (
@@ -161,22 +161,41 @@ function Vote({ choices, onSubmit }: { choices: { word: string; id: number }[]; 
       <Text accessibilityRole="header" style={[type.title2, styles.text, { color: theme.text }]}>
         Welches Wort soll es werden?
       </Text>
-      <Card>
-        {choices.map(({ word, id }) => (
-          <Row
-            key={id}
-            title={word}
-            selected={id === choice}
-            trailing={id === choice && <Symbol name="checkmark" size={16} color={theme.thread} />}
-            onPress={() => {
-              haptic.select();
-              setChoice(id);
-            }}
-          />
-        ))}
-      </Card>
+      <View style={styles.cards}>
+        {choices.map(({ word, id, own }) => {
+          const selected = id === choice;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityLabel={own ? `${word}, dein Wort` : word}
+              accessibilityState={{ selected, disabled: own }}
+              disabled={own}
+              onPress={() => {
+                haptic.select();
+                setChoice(id);
+              }}
+              style={({ pressed }) => [
+                styles.card,
+                { backgroundColor: selected ? theme.sun : theme.card, borderColor: selected ? theme.thread : 'transparent' },
+                own && { opacity: 0.5 },
+                pressed && { transform: [{ scale: 0.97 }] },
+              ]}>
+              <View style={[styles.cardHead, { borderBottomColor: theme.thread }]}>
+                {own && <Text style={[type.caption, { color: theme.text }]}>Dein Wort</Text>}
+                {selected && <Symbol name="checkmark" size={16} color={theme.onSun} />}
+              </View>
+              <View style={styles.cardBody}>
+                <Text adjustsFontSizeToFit numberOfLines={2} style={[type.title2, { color: selected ? theme.onSun : theme.text, textAlign: 'center' }]}>
+                  {word}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
       <Button label="Abstimmen" disabled={choice === undefined} onPress={() => onSubmit(choice!)} />
-      <Footnote>Dein eigenes Wort fehlt in der Liste, weil du nicht dafür stimmen kannst.</Footnote>
+      <Footnote>Für dein eigenes Wort kannst du nicht stimmen. Von wem die anderen sind, verrät die App nicht.</Footnote>
     </View>
   );
 }
@@ -186,5 +205,9 @@ const styles = StyleSheet.create({
   text: { textAlign: 'center', maxWidth: 320, alignSelf: 'center' },
   form: { gap: 14, paddingTop: 20 },
   input: { minHeight: 60, borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 16, textAlign: 'center' },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  card: { width: '48.3%', minHeight: 118, borderRadius: 16, borderCurve: 'continuous', borderWidth: 3, overflow: 'hidden' },
+  cardHead: { height: 30, marginHorizontal: 12, borderBottomWidth: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  cardBody: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 10 },
   result: { alignItems: 'center', gap: 10, marginTop: 12, paddingHorizontal: 20, paddingVertical: 44, borderRadius: 28, borderCurve: 'continuous' },
 });

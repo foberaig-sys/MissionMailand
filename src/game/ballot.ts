@@ -24,11 +24,11 @@ export function turnOf(state: GameState, day: number): Turn {
   return writer >= 0 ? { round: 'write', player: writer } : { round: 'vote', player: Math.max(0, votes.indexOf(null)) };
 }
 
-/** Fremde Wörter, alphabetisch: Die Reihenfolge verrät nicht, von wem sie sind. */
-export const choicesFor = (state: GameState, day: number, player: number): { word: string; id: number }[] =>
+/** Alle Wörter, alphabetisch: Die Reihenfolge verrät nicht, von wem sie sind. Nur das eigene ist markiert. */
+export const choicesFor = (state: GameState, day: number, player: number): { word: string; id: number; own: boolean }[] =>
   (state.ballots[day]?.words ?? [])
-    .map((word, id) => ({ word: word ?? '', id }))
-    .filter((choice) => choice.word !== '' && choice.id !== player)
+    .map((word, id) => ({ word: word ?? '', id, own: id === player }))
+    .filter((choice) => choice.word !== '')
     .sort((a, b) => sameWordKey(a.word).localeCompare(sameWordKey(b.word)));
 
 /** Eintrag mit dem höchsten Wert; bei Gleichstand entscheidet das Los. `random` liegt zwischen 0 und 1. */
@@ -62,7 +62,7 @@ export function submitWord(state: GameState, day: number, player: number, text: 
 
 export function castVote(state: GameState, day: number, player: number, choice: number, random: number): GameState {
   const turn = turnOf(state, day);
-  if (turn.round !== 'vote' || turn.player !== player || !choicesFor(state, day, player).some((c) => c.id === choice)) return state;
+  if (turn.round !== 'vote' || turn.player !== player || !choicesFor(state, day, player).some((c) => c.id === choice && !c.own)) return state;
   const ballot = state.ballots[day];
   const votes = ballot.votes.map((v, i) => (i === player ? choice : v));
   const next = { ...state, ballots: { ...state.ballots, [day]: { ...ballot, votes } } };

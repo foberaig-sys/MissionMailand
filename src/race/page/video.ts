@@ -4,7 +4,7 @@ import { BufferTarget, canEncodeVideo, CanvasSource, Mp4OutputFormat, Output } f
 
 import type { Coord, Segment } from '../race';
 import { mapStyle, post } from './map';
-import type { VideoData } from './messages';
+import type { Face, VideoData } from './messages';
 
 declare const maplibregl: typeof import('maplibre-gl');
 
@@ -20,6 +20,7 @@ const FONT = '-apple-system, system-ui, sans-serif';
 
 type Vertex = { x: number; y: number; at: number; gap: boolean };
 type Point = { x: number; y: number };
+type LoadedFace = Face & { bitmap: HTMLImageElement | null };
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
@@ -109,6 +110,7 @@ function send(bytes: Uint8Array) {
 
 async function render(map: MapLibre, canvas: HTMLCanvasElement, data: VideoData, onFrame: (frame: number, count: number) => Promise<void>) {
   const ctx = canvas.getContext('2d')!;
+  const faces = await Promise.all(data.faces.map(loadFace));
   const paths = data.stops.map((s) => vertices(s.segments));
   const start = project(data.start.coord);
   const stops = data.stops.map((s) => project(s.coord));
@@ -164,16 +166,32 @@ async function render(map: MapLibre, canvas: HTMLCanvasElement, data: VideoData,
     paths.forEach((path, i) => i <= leg && drawPath(ctx, path, i < leg ? 1 : f, toScreen));
 
     const arrived = t < INTRO ? 0 : leg + (inLeg >= LEG ? 1 : 0);
+    // An jeder Station steht das Bild der Person, die dort geführt hat. Während der Aufnahme ist es groß.
+    const holding = t >= INTRO && inLeg >= LEG;
+    const zoomed = holding ? ease(clamp((inLeg - LEG) / 0.35)) * (1 - ease(clamp((inLeg - LEG - HOLD + 0.3) / 0.3))) : 0;
     drawStop(ctx, toScreen(start), 'S', RED);
-    stops.forEach((stop, i) => i < arrived && (data.stops[i].guide ? drawStop(ctx, toScreen(stop), String(i + 1), '#1D1608') : drawStop(ctx, toScreen(stop), 'Z', RED)));
-    if (out === 0) drawHead(ctx, toScreen(head));
+    stops.forEach((stop, i) => {
+      if (i >= arrived) return;
+      const { guide } = data.stops[i];
+      if (!guide) drawStop(ctx, toScreen(stop), 'Z', RED);
+      else if (i !== leg || !holding) drawGuide(ctx, faces[guide.face], toScreen(stop), i + 1, 1);
+    });
+    const guide = holding ? data.stops[leg].guide : undefined;
+    if (out === 0 && !guide) drawTeam(ctx, faces, toScreen(head));
+    if (guide) drawGuide(ctx, faces[guide.face], toScreen(stops[leg]), leg + 1, 1 + zoomed);
 
     drawTop(ctx, data.team);
     if (t < INTRO) drawCard(ctx, 'Start', data.start.name, '', clamp(t / 0.3));
     else if (t < outroFrom && inLeg >= LEG) {
       const stop = data.stops[leg];
-      drawCard(ctx, `${stop.guide ? `Station ${leg + 1}` : 'Ziel'} · ${stop.time}`, stop.name, stop.guide ? `Führung: ${stop.guide}` : '', clamp((inLeg - LEG) / 0.25));
-    } else if (t >= outroFrom) drawCard(ctx, data.team, data.total, data.totalNote, clamp((t - outroFrom - 1) / 0.4), true);
+      drawCard(ctx, `${stop.guide ? `Station ${leg + 1}` : 'Ziel'} · ${stop.time}`, stop.name, stop.guide ? `Führung: ${stop.guide.name}` : '', clamp((inLeg - LEG) / 0.25));
+    } else if (t >= outroFrom) {
+      const alpha = clamp((t - outroFrom - 1) / 0.4);
+      drawCard(ctx, data.team, data.total, data.totalNote, alpha, true);
+      ctx.globalAlpha = alpha;
+      faces.forEach((face, i) => drawFace(ctx, face, { x: WIDTH - 390 + i * 105, y: HEIGHT - 190 - 370 + 165 }, 66));
+      ctx.globalAlpha = 1;
+    }
     drawAttribution(ctx);
     await onFrame(frame, count);
   }
@@ -217,9 +235,44 @@ function drawStop(ctx: CanvasRenderingContext2D, p: Point, label: string, color:
   text(ctx, label, p.x, p.y + 14, 40, '#fff', 'center');
 }
 
-function drawHead(ctx: CanvasRenderingContext2D, p: Point) {
-  disc(ctx, p, 28, '#fff');
-  disc(ctx, p, 20, '#F7C51E');
+async function loadFace(face: Face): Promise<LoadedFace> {
+  if (!face.image) return { ...face, bitmap: null };
+  const bitmap = new Image();
+  bitmap.src = face.image;
+  // Ohne Bild geht es mit dem Anfangsbuchstaben weiter.
+  return bitmap.decode().then(
+    () => ({ ...face, bitmap }),
+    () => ({ ...face, bitmap: null }),
+  );
+}
+
+/** Rundes Profilbild mit weißem Rand. */
+function drawFace(ctx: CanvasRenderingContext2D, face: LoadedFace, p: Point, radius: number) {
+  disc(ctx, p, radius + 7, '#fff');
+  disc(ctx, p, radius, face.bitmap ? '#fff' : face.color);
+  if (!face.bitmap) return text(ctx, face.initial, p.x, p.y + radius * 0.36, radius, '#fff', 'center');
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, radius, 0, 7);
+  ctx.clip();
+  ctx.drawImage(face.bitmap, p.x - radius, p.y - radius, radius * 2, radius * 2);
+  ctx.restore();
+}
+
+/** Das Team unterwegs: drei Gesichter dicht um den aktuellen Ort. */
+function drawTeam(ctx: CanvasRenderingContext2D, faces: LoadedFace[], p: Point) {
+  const around = [{ x: 0, y: -52 }, { x: -58, y: 42 }, { x: 58, y: 42 }];
+  faces.forEach((face, i) => drawFace(ctx, face, { x: p.x + around[i].x, y: p.y + around[i].y }, 56));
+}
+
+/** Station mit dem Bild der Person, die geführt hat, und ihrer Nummer. */
+function drawGuide(ctx: CanvasRenderingContext2D, face: LoadedFace, p: Point, number: number, size: number) {
+  const radius = 50 * size;
+  drawFace(ctx, face, p, radius);
+  const badge = { x: p.x + radius * 0.75, y: p.y + radius * 0.75 };
+  disc(ctx, badge, 26, '#fff');
+  disc(ctx, badge, 21, '#1D1608');
+  text(ctx, String(number), badge.x, badge.y + 10, 28, '#fff', 'center');
 }
 
 /** Einzeiliger Text, der bei Überlänge kleiner wird. */

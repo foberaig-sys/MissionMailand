@@ -2,14 +2,19 @@
 import {
   CATEGORIES,
   DAYS,
+  DEFAULT_PLAN,
   EVENTS,
   GAME_START,
+  KINDS,
   LAST_DAY_MISSIONS,
   MISSIONS,
+  ONCE,
   REPLACEMENTS,
   TEST_MISSIONS,
   TEST_REPLACEMENT,
   type CategoryId,
+  type Kind,
+  type Plan,
   type ScoreEvent,
 } from './content';
 
@@ -35,12 +40,18 @@ export type WordOrigin = { by: 'double' | 'votes'; count: number; lot: boolean }
 /** Laufende Auslosung, je Platz: das eigene Wort und der Platz, für dessen Wort gestimmt wurde. */
 export type Ballot = { words: (string | null)[]; votes: (number | null)[] };
 
+export type Language = 'it' | 'en';
+
 export type Phase = 'test' | 'real';
 
 export type GameState = {
   /** Vor der Reise Testmissionen, ab GAME_START das echte Spiel. Wechselt nur in diese Richtung. */
   phase: Phase;
   names: string[];
+  /** Der rote Faden: Challenges je Tag. Übersteht Zurücksetzen und den Wechsel ins echte Spiel. */
+  plan: Plan;
+  /** Sprache der Straßenumfragen. */
+  language: Language;
   log: LogEntry[];
   /** Platz → Tag, an dem getauscht wurde. */
   swaps: Record<number, number>;
@@ -62,6 +73,8 @@ export type GameState = {
 export const emptyState = (): GameState => ({
   phase: 'test',
   names: Array(PLAYER_COUNT).fill(''),
+  plan: DEFAULT_PLAN,
+  language: 'it',
   log: [],
   swaps: {},
   pins: {},
@@ -73,8 +86,8 @@ export const emptyState = (): GameState => ({
   side: [],
 });
 
-/** Startet das echte Spiel: Nur die Namen bleiben aus dem Test erhalten. */
-export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names });
+/** Startet das echte Spiel: Namen, roter Faden und Sprache bleiben aus dem Test erhalten. */
+export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, plan: state.plan, language: state.language });
 
 export const gameHasStarted = (now: Date) => now >= GAME_START;
 
@@ -84,6 +97,19 @@ export function getEvent(id: string): ScoreEvent {
   const event = eventById.get(id);
   if (!event) throw new Error(`Unbekannter Eintrag: ${id}`);
   return event;
+}
+
+/** Prüft einen gespeicherten roten Faden. Doppeltes und Unbekanntes fällt weg; fehlt er ganz, gilt der Standard. */
+export function parsePlan(raw: unknown): Plan {
+  if (!Array.isArray(raw) || raw.length !== DAYS.length || !raw.every(Array.isArray)) return DEFAULT_PLAN;
+  const used = new Set<Kind>();
+  return raw.map((day: unknown[]) =>
+    (day as Kind[]).filter((kind, i) => {
+      if (!KINDS.includes(kind) || day.indexOf(kind) !== i || (ONCE.includes(kind) && used.has(kind))) return false;
+      used.add(kind);
+      return true;
+    }),
+  );
 }
 
 /** Macht aus gespeicherten Daten einen gültigen Zustand; Unbrauchbares fällt weg. */
@@ -97,13 +123,15 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
+  const { phase, names, plan, language, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
     typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < count;
 
   if (Array.isArray(names)) state.names = state.names.map((_, i) => (typeof names[i] === 'string' ? names[i] : ''));
+  state.plan = parsePlan(plan);
+  if (language === 'en') state.language = language;
   if (Array.isArray(log)) {
     state.log = log
       .filter((x) => !!x && typeof x.id === 'string' && isIndex(x.player, PLAYER_COUNT) && eventById.has(x.event))

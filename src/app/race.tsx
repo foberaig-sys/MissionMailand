@@ -6,7 +6,6 @@ import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isOpen } from '../game/game';
-import { ALL_CHALLENGES } from '../game/plan';
 import { MapView } from '../race/MapView';
 import type { MapHandle } from '../race/mapTypes';
 import type { Marker, VideoData } from '../race/page/messages';
@@ -15,15 +14,14 @@ import { ROUTES, START_OFFSET_MS } from '../race/routes';
 import { raceActions, useRace, useSimulation } from '../race/store';
 import { hasVideo, saveVideo, shareVideo } from '../race/videoFile';
 import { useGame } from '../store';
-import { Avatar } from '../ui/Avatar';
+import { Avatar, AVATAR_COLORS } from '../ui/Avatar';
+import { faceFor } from '../ui/avatars';
 import { useNow } from '../ui/clock';
 import { Button, Card, dismiss, Footnote, Row, SectionTitle, Segments, Sheet, TextButton } from '../ui/components';
 import { confirm } from '../ui/confirm';
 import { haptic } from '../ui/haptics';
 import { Symbol } from '../ui/Symbol';
 import { type, useTheme } from '../ui/theme';
-
-const RACE_DAY = ALL_CHALLENGES.find((c) => c.kind === 'race')!.day;
 
 /** Uhrzeit für laufende Anzeigen. Gerechnet wird immer mit gespeicherten Zeitpunkten. */
 function useTick(active: boolean) {
@@ -57,7 +55,8 @@ function Lobby() {
   const [team, setTeam] = useState<0 | 1>(0);
   const [location, setLocation] = useState<'unknown' | 'granted' | 'denied' | 'skipped'>('unknown');
   const complete = race.teamsComplete(setup);
-  const playable = isOpen(state, RACE_DAY, now);
+  const day = state.plan.findIndex((kinds) => kinds.includes('race'));
+  const playable = day >= 0 && isOpen(state, day, now);
 
   useEffect(() => {
     // Wer schon einmal zugestimmt hat, wird nicht noch einmal gefragt.
@@ -149,7 +148,7 @@ function Lobby() {
               )}
             </View>
           </Card>
-          {!playable && <Footnote>Starten könnt ihr am Spieltag. Ausprobieren geht schon jetzt.</Footnote>}
+          {!playable && <Footnote>{day < 0 ? 'The Race steht gerade nicht im roten Faden.' : 'Starten könnt ihr am Spieltag.'} Ausprobieren geht schon jetzt.</Footnote>}
 
           <SectionTitle>Ausprobieren</SectionTitle>
           <Button label="Mit simuliertem Weg testen" kind="secondary" onPress={() => start(true)} />
@@ -402,7 +401,9 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
     const legs = race.legTimes(run, end);
     const { start, targets } = race.routeOf(run);
     const paths = race.legSegments(run, track);
+    const { players } = setup.teams[run.team];
     const data: VideoData = {
+      faces: players.map((p) => ({ initial: name(p).slice(0, 1).toUpperCase(), color: AVATAR_COLORS[p], image: faceFor(name(p)) })),
       team: race.teamName(setup, run.team),
       total: race.formatTime(race.totalTime(run, end)),
       totalNote: `Gesamtzeit ohne Aufnahmen${offsetNote(run)}`,
@@ -410,7 +411,7 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
       stops: targets.map((stop, i) => ({
         name: stop.name,
         time: race.formatTime(legs[i]),
-        guide: i < race.STOP_COUNT ? name(run.guides[i]) : undefined,
+        guide: i < race.STOP_COUNT ? { name: name(run.guides[i]), face: players.indexOf(run.guides[i]) } : undefined,
         coord: [stop.lon, stop.lat],
         segments: paths[i],
       })),

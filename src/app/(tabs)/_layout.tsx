@@ -7,7 +7,7 @@ export default function TabsLayout() {
   return (
     <NativeTabs tintColor={theme.thread}>
       <NativeTabs.Trigger name="(progress)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'tram', selected: 'tram.fill' }} md="tram" />
+        <NativeTabs.Trigger.Icon sf={{ default: 'point.topleft.down.curvedto.point.bottomright.up', selected: 'point.topleft.down.curvedto.point.bottomright.up.fill' }} md="route" />
         <NativeTabs.Trigger.Label>Fortschritt</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="score">

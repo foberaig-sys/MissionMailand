@@ -2,22 +2,23 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DAYS } from '../game/content';
-import { ALL_CHALLENGES, challengeNumber, CHALLENGES, challengeProgress, challengeWhen, PLAN, type Kind } from '../game/plan';
+import { allChallenges, challengeNumber, CHALLENGES, challengeProgress, challengeSkipped, challengeWhen, type Kind } from '../game/plan';
 import { useGame } from '../store';
 import { Symbol } from './Symbol';
 import { type, useTheme } from './theme';
 
-export type StopState = 'done' | 'now' | 'open';
+export type StopState = 'done' | 'skipped' | 'now' | 'open';
 
 /** Haltestelle mit der Nummer der Challenge. */
 export function Stop({ state, size = 26, number }: { state: StopState; size?: number; number: number }) {
   const theme = useTheme();
   const look = {
     done: { backgroundColor: theme.thread, borderColor: theme.thread },
+    skipped: { backgroundColor: theme.secondary, borderColor: theme.secondary },
     now: { backgroundColor: theme.sun, borderColor: theme.thread },
     open: { backgroundColor: theme.card, borderColor: theme.track },
   }[state];
-  const color = { done: theme.card, now: theme.onSun, open: theme.secondary }[state];
+  const color = { done: theme.card, skipped: theme.card, now: theme.onSun, open: theme.secondary }[state];
   return (
     <View style={[styles.stop, { width: size, height: size, borderRadius: size / 2 }, look]}>
       <Text allowFontScaling={false} style={{ color, fontSize: size * 0.44, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
@@ -31,30 +32,32 @@ export function Stop({ state, size = 26, number }: { state: StopState; size?: nu
 export function ChallengeLine({ day, current, onPress }: { day: number; current?: Kind; onPress: (kind: Kind) => void }) {
   const { state } = useGame();
   const theme = useTheme();
-  const kinds = PLAN[day];
+  const kinds = state.plan[day];
   const reached = (i: number) => i >= 0 && challengeProgress(state, day, kinds[i]).complete;
 
   return (
     <View style={[styles.line, { backgroundColor: theme.card }]}>
+      {kinds.length === 0 && <Text style={[type.body, styles.empty, { color: theme.secondary }]}>Frei</Text>}
       {kinds.map((kind, i) => {
         const info = CHALLENGES[kind];
-        const number = challengeNumber(day, kind);
+        const number = challengeNumber(state.plan, day, kind);
         const { done, total, complete } = challengeProgress(state, day, kind);
+        const skipped = challengeSkipped(state, day, kind);
         const isNow = kind === current;
         const before = i === 0 ? day > 0 : true;
         const after = i === kinds.length - 1 ? day < DAYS.length - 1 : true;
-        const status = complete ? 'Erledigt' : isNow ? 'Jetzt' : done > 0 ? (info.background ? 'Läuft' : `${done} von ${total}`) : '';
+        const status = skipped ? 'Übersprungen' : complete ? 'Erledigt' : isNow ? 'Jetzt' : done > 0 ? (info.background ? 'Läuft' : `${done} von ${total}`) : '';
         return (
           <Pressable
             key={kind}
             accessibilityRole="button"
-            accessibilityLabel={`Challenge ${number} von ${ALL_CHALLENGES.length}: ${info.title}, ${challengeWhen(kind)}, Punkte ${info.points}${status ? `, ${status}` : ''}`}
+            accessibilityLabel={`Challenge ${number} von ${allChallenges(state.plan).length}: ${info.title}, ${challengeWhen(kind)}, Punkte ${info.points}${status ? `, ${status}` : ''}`}
             onPress={() => onPress(kind)}
             style={({ pressed }) => [styles.challenge, pressed && { backgroundColor: theme.fill }]}>
             <View style={styles.gutter}>
               <View style={[styles.segmentTop, before && { backgroundColor: complete || isNow || reached(i - 1) ? theme.thread : theme.track }]} />
               <View style={[styles.segmentBottom, after && { backgroundColor: complete ? theme.thread : theme.track }]} />
-              <Stop state={complete ? 'done' : isNow ? 'now' : 'open'} size={36} number={number} />
+              <Stop state={skipped ? 'skipped' : complete ? 'done' : isNow ? 'now' : 'open'} size={36} number={number} />
             </View>
             <View style={styles.challengeText}>
               <Text style={[type.headline, { color: theme.text }]}>{info.title}</Text>
@@ -76,6 +79,7 @@ export function ChallengeLine({ day, current, onPress }: { day: number; current?
 const styles = StyleSheet.create({
   stop: { borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   line: { borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden' },
+  empty: { padding: 16 },
   challenge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16 },
   gutter: { width: 36, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   segmentTop: { position: 'absolute', top: 0, height: '50%', width: 4 },

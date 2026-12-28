@@ -4,8 +4,8 @@ import { AppState } from 'react-native';
 
 import { castVote, restartBallot, submitWord } from './game/ballot';
 import * as game from './game/game';
-import type { GameState, StepResult } from './game/game';
-import { completeStep, countViolation, undoStep, type Step } from './game/plan';
+import type { GameState, Language, StepResult } from './game/game';
+import { completeStep, countViolation, resumeChallenge, setPlan, skipChallenge, undoStep, type Kind, type Plan, type Step } from './game/plan';
 
 const KEY = 'mission-mailand-1';
 
@@ -18,6 +18,11 @@ type Store = {
   removeEntry: (id: string) => void;
   completeStep: (step: Step, result: StepResult) => void;
   undoStep: (id: string) => void;
+  /** Das ganze Team überspringt eine Challenge oder nimmt sie doch wieder auf. */
+  skipChallenge: (day: number, kind: Kind) => void;
+  resumeChallenge: (day: number, kind: Kind) => void;
+  setPlan: (plan: Plan) => void;
+  setLanguage: (language: Language) => void;
   submitWord: (day: number, player: number, word: string) => void;
   castVote: (day: number, player: number, choice: number) => void;
   restartBallot: (day: number) => void;
@@ -96,6 +101,10 @@ export function GameProvider({ children }: PropsWithChildren) {
         })),
       removeEntry: (id) => update((s) => ({ ...s, log: s.log.filter((x) => x.id !== id) })),
       completeStep: (step, result) => update((s) => completeStep(s, step, result)),
+      skipChallenge: (day, kind) => update((s) => skipChallenge(s, day, kind)),
+      resumeChallenge: (day, kind) => update((s) => resumeChallenge(s, day, kind)),
+      setPlan: (plan) => update((s) => setPlan(s, plan)),
+      setLanguage: (language) => update((s) => ({ ...s, language })),
       // Das Los außerhalb ziehen: `update` darf React mehrfach ausführen.
       submitWord: (day, player, word) => {
         const random = Math.random();
