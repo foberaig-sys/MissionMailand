@@ -120,7 +120,7 @@ export default function ChallengeScreen() {
       ) : (
         <>
           <Footnote>Diese Challenge öffnet am {DAYS[day].label} um Mitternacht.</Footnote>
-          {kind === 'race' && <Button label="The Race vorbereiten" kind="secondary" style={{ marginTop: 14 }} onPress={() => router.push('/race')} />}
+          {kind === 'race' && <Button label="The Race ausprobieren" kind="secondary" style={{ marginTop: 14 }} onPress={() => router.push('/race')} />}
         </>
       )}
 

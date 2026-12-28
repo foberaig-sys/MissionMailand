@@ -2,14 +2,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { PRESET } from './preset';
 import * as race from './race';
 import { onPoints, startTracking, stopTracking } from './tracker';
 import { deleteVideo } from './videoFile';
 
-// Läufe bis Version 1 hatten keinen Zielpunkt und lassen sich nicht fortsetzen.
-const OLD_KEYS = ['mission-mailand-race-run', 'mission-mailand-race-track'];
-const KEYS = { setup: 'mission-mailand-race-setup', run: 'mission-mailand-race-run-2', track: 'mission-mailand-race-track-2' };
+// Frühere Läufe hatten selbst eingetragene Orte und lassen sich nicht fortsetzen.
+const OLD_KEYS = ['mission-mailand-race-run', 'mission-mailand-race-track', 'mission-mailand-race-run-2', 'mission-mailand-race-track-2'];
+const KEYS = { setup: 'mission-mailand-race-setup', run: 'mission-mailand-race-run-3', track: 'mission-mailand-race-track-3' };
 
 type RaceState = {
   loaded: boolean;
@@ -24,7 +23,7 @@ type RaceState = {
 
 let state: RaceState = {
   loaded: false,
-  setup: PRESET ?? race.emptySetup(),
+  setup: race.emptySetup(),
   run: null,
   track: [],
   last: null,
@@ -139,7 +138,7 @@ export const raceActions = {
   finishRecording(index: number) {
     if (state.run) setRun(race.finishRecording(state.run, index, Date.now()));
   },
-  /** Löscht Lauf, Weg und Video auf diesem Handy. Die Vorbereitung bleibt. */
+  /** Löscht Lauf, Weg und Video auf diesem Handy. Die Teams bleiben. */
   clearRun() {
     void stopTracking().catch(() => undefined);
     set({ run: null, track: [], last: null, trackingFailed: false });
@@ -157,13 +156,13 @@ export const useRace = () => useSyncExternalStore(subscribe, () => state, () => 
 
 /** Erzeugt beim Ausprobieren den erfundenen Weg. */
 export function useSimulation() {
-  const { run, setup } = useRace();
+  const { run } = useRace();
   useEffect(() => {
     if (!run?.simulated || race.finished(run)) return;
     const timer = setInterval(() => {
-      const point = race.simulatedPoint(setup, run, Date.now());
+      const point = race.simulatedPoint(run, Date.now());
       if (point) receive([point]);
     }, 500);
     return () => clearInterval(timer);
-  }, [run, setup]);
+  }, [run]);
 }

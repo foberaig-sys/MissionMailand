@@ -11,6 +11,7 @@ import { MapView } from '../race/MapView';
 import type { MapHandle } from '../race/mapTypes';
 import type { Marker, VideoData } from '../race/page/messages';
 import * as race from '../race/race';
+import { ROUTES, START_OFFSET_MS } from '../race/routes';
 import { raceActions, useRace, useSimulation } from '../race/store';
 import { hasVideo, saveVideo, shareVideo } from '../race/videoFile';
 import { useGame } from '../store';
@@ -55,8 +56,7 @@ function Lobby() {
   const now = useNow();
   const [team, setTeam] = useState<0 | 1>(0);
   const [location, setLocation] = useState<'unknown' | 'granted' | 'denied' | 'skipped'>('unknown');
-  const gaps = race.missing(setup);
-  const complete = gaps.length === 0;
+  const complete = race.teamsComplete(setup);
   const playable = isOpen(state, RACE_DAY, now);
 
   useEffect(() => {
@@ -86,17 +86,18 @@ function Lobby() {
         complete && playable && location !== 'unknown' && location !== 'denied' ? (
           <>
             <Text style={[type.subhead, { color: theme.secondary, textAlign: 'center' }]}>
-              Stellt euch gemeinsam an den Startpunkt und drückt gleichzeitig.
+              Start: {ROUTES[team].start.name}. Drückt beide gleichzeitig.
+              {START_OFFSET_MS[team] !== 0 && ` Eure Uhr beginnt bei ${race.formatTime(START_OFFSET_MS[team])}.`}
             </Text>
             <Button label="Start" style={styles.big} onPress={() => start(false)} />
           </>
         ) : undefined
       }>
-      <SectionTitle>1. Vorbereitung</SectionTitle>
+      <SectionTitle>1. Wer spielt mit wem?</SectionTitle>
       <Card>
         <Row
-          title={complete ? 'Alles eingetragen' : 'Noch nicht fertig'}
-          subtitle={complete ? `Von ${setup.start!.name} bis ${setup.finish!.name}` : `Es fehlt: ${gaps.join(', ')}`}
+          title={complete ? `${race.teamName(setup, 0)} gegen ${race.teamName(setup, 1)}` : 'Teams festlegen'}
+          subtitle={complete ? 'Namen und Personen ändern' : 'Jedes Team braucht genau 3 Personen'}
           leading={<Symbol name={complete ? 'checkmark.circle.fill' : 'pencil.circle.fill'} size={26} color={theme.thread} />}
           chevron
           onPress={() => router.push('/race-setup')}
@@ -105,8 +106,11 @@ function Lobby() {
 
       {complete && (
         <>
-          <SectionTitle>2. Euer Team auf diesem Handy</SectionTitle>
-          <Segments options={[race.teamName(setup, 0), race.teamName(setup, 1)]} value={team} onChange={(i) => setTeam(i as 0 | 1)} />
+          <SectionTitle>2. Welches Team hat dieses Handy?</SectionTitle>
+          <Segments options={race.TEAM_LABELS} value={team} onChange={(i) => setTeam(i as 0 | 1)} />
+          {setup.teams[team].name.trim() !== '' && (
+            <Text style={[type.headline, { color: theme.text, textAlign: 'center', marginTop: 12 }]}>{race.teamName(setup, team)}</Text>
+          )}
           <View style={styles.people}>
             {setup.teams[team].players.map((p) => (
               <View key={p} style={styles.person}>
@@ -149,7 +153,7 @@ function Lobby() {
 
           <SectionTitle>Ausprobieren</SectionTitle>
           <Button label="Mit simuliertem Weg testen" kind="secondary" onPress={() => start(true)} />
-          <Footnote>Fährt alle Stationen und den Zielpunkt in je 20 Sekunden ab, samt U-Bahn-Lücke. Die Pausen dauern dabei nur 10 Sekunden.</Footnote>
+          <Footnote>Fährt erfundene Orte in je 20 Sekunden ab, damit eure echten Ziele geheim bleiben. Die Pausen dauern dabei nur 10 Sekunden.</Footnote>
         </>
       )}
     </Sheet>
@@ -183,7 +187,7 @@ function Game({ run }: { run: race.Run }) {
   const [following, setFollowing] = useState(false);
   const now = useTick(!race.finished(run) || race.stageOf(run, Date.now()).kind !== 'result');
   const stage = race.stageOf(run, now);
-  const stops = useMemo(() => race.targetsOf(setup, run.team), [setup, run.team]);
+  const { start, targets: stops } = race.routeOf(run);
   const name = (player: number) => race.personName(setup, state.names, player);
   useSimulation();
 
@@ -200,10 +204,15 @@ function Game({ run }: { run: race.Run }) {
   const arrived = run.arrivals.length;
   const markers = useMemo<Marker[]>(
     () => [
-      { lon: setup.start!.lon, lat: setup.start!.lat, label: 'Start', tone: 'start' },
-      ...stops.slice(0, known).map((s, i): Marker => ({ lon: s.lon, lat: s.lat, label: s.name, tone: i < arrived ? 'done' : 'target' })),
+      { lon: start.lon, lat: start.lat, label: 'Start', tone: 'start' },
+      // Die Orte liegen nah beieinander: Erreichte zeigen nur ihre Nummer, damit sich nichts überdeckt.
+      ...stops.slice(0, known).map((s, i): Marker =>
+        i < arrived
+          ? { lon: s.lon, lat: s.lat, label: i < race.STOP_COUNT ? `${i + 1}` : 'Ziel', tone: 'done' }
+          : { lon: s.lon, lat: s.lat, label: s.name, tone: 'target' },
+      ),
     ],
-    [setup, stops, known, arrived],
+    [start, stops, known, arrived],
   );
   const route = useMemo(() => race.segments(track, run.simulated), [track, run.simulated]);
   const me = useMemo(() => (last && running ? { coord: [last[2], last[1]] as race.Coord, accuracy: last[3] } : null), [last, running]);
@@ -234,7 +243,7 @@ function Game({ run }: { run: race.Run }) {
   };
 
   const quit = () =>
-    confirm('Spiel abbrechen?', 'Zeit und Weg dieses Laufs werden gelöscht. Die Vorbereitung bleibt.', 'Abbrechen und löschen', raceActions.clearRun);
+    confirm('Spiel abbrechen?', 'Zeit und Weg dieses Laufs werden gelöscht. Die Teams bleiben.', 'Abbrechen und löschen', raceActions.clearRun);
 
   const round = (label: string, icon: React.ComponentProps<typeof Symbol>['name'], onPress: () => void, active = false) => (
     <Pressable
@@ -292,7 +301,7 @@ function Game({ run }: { run: race.Run }) {
               <Text style={[type.body, { color: theme.secondary, textAlign: 'center' }]}>Mindestens 1 Minute, mit der normalen Kamera.</Text>
               {stage.recorded ? (
                 <Text style={[type.headline, { color: theme.text, textAlign: 'center' }]}>
-                  {stage.index === race.STOP_COUNT - 1 ? 'Der Zielpunkt' : 'Die nächste Station'} erscheint in {race.formatTime(stage.pauseLeft + 999)}
+                  {stage.index === race.STOP_COUNT - 1 ? 'Der Zielort' : 'Die nächste Station'} erscheint in {race.formatTime(stage.pauseLeft + 999)}
                 </Text>
               ) : (
                 <Button
@@ -333,7 +342,7 @@ function Game({ run }: { run: race.Run }) {
                 : stage.kind === 'travel'
                   ? stage.index < race.STOP_COUNT
                     ? `Station ${stage.index + 1} von ${race.STOP_COUNT}`
-                    : 'Zielpunkt für beide Teams'
+                    : 'Zielort für beide Teams'
                   : 'Gleich geht es los'}
             </Text>
           </View>
@@ -360,6 +369,9 @@ function Game({ run }: { run: race.Run }) {
     </View>
   );
 }
+
+/** „, Startwert −2:00“, falls die Uhr dieses Teams nicht bei null begann. */
+const offsetNote = (run: race.Run) => (race.startOffset(run) ? `, Startwert ${race.formatTime(race.startOffset(run))}` : '');
 
 type Video = ReturnType<typeof useVideo>;
 
@@ -388,12 +400,14 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
   const create = () => {
     const end = run.arrivals[race.LEG_COUNT - 1].at;
     const legs = race.legTimes(run, end);
-    const paths = race.legSegments(setup, run, track);
+    const { start, targets } = race.routeOf(run);
+    const paths = race.legSegments(run, track);
     const data: VideoData = {
       team: race.teamName(setup, run.team),
       total: race.formatTime(race.totalTime(run, end)),
-      start: { name: setup.start!.name, coord: [setup.start!.lon, setup.start!.lat] },
-      stops: race.targetsOf(setup, run.team).map((stop, i) => ({
+      totalNote: `Gesamtzeit ohne Aufnahmen${offsetNote(run)}`,
+      start: { name: start.name, coord: [start.lon, start.lat] },
+      stops: targets.map((stop, i) => ({
         name: stop.name,
         time: race.formatTime(legs[i]),
         guide: i < race.STOP_COUNT ? name(run.guides[i]) : undefined,
@@ -436,7 +450,7 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
   const insets = useSafeAreaInsets();
   const end = run.arrivals[race.LEG_COUNT - 1].at;
   const legs = race.legTimes(run, end);
-  const stops = race.targetsOf(setup, run.team);
+  const stops = race.routeOf(run).targets;
 
   const note = ({ forced, distance }: race.Arrival) =>
     forced ? `, laut GPS ${race.formatDistance(distance!)} entfernt` : distance === null ? ', ohne GPS bestätigt' : '';
@@ -447,6 +461,7 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
       <Text accessibilityLabel={`Gesamtzeit ${race.formatTime(race.totalTime(run, end))}`} allowFontScaling={false} style={[styles.total, { color: theme.text }]}>
         {race.formatTime(race.totalTime(run, end))}
       </Text>
+      <Text style={[type.footnote, { color: theme.secondary, textAlign: 'center', marginBottom: 8 }]}>Ohne Aufnahmepausen{offsetNote(run)}</Text>
       <Text style={[type.headline, { color: theme.text, textAlign: 'center' }]}>
         Vergleicht eure Zeiten. Jede Person im schnelleren Team bekommt +1 Punkt.
       </Text>
@@ -466,7 +481,7 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
           <Row
             key={i}
             title={stop.name}
-            subtitle={`${i < race.STOP_COUNT ? `Führung: ${name(run.guides[i])}` : 'Zielpunkt'}${note(run.arrivals[i])}`}
+            subtitle={`${i < race.STOP_COUNT ? `Führung: ${name(run.guides[i])}` : 'Zielort'}${note(run.arrivals[i])}`}
             leading={
               i < race.STOP_COUNT ? (
                 <Avatar player={run.guides[i]} size={36} />

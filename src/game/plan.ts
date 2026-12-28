@@ -79,9 +79,9 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
     how: [
       'Bildet zwei Teams zu je 3 Personen. Jedes Team nimmt ein eigenes Handy mit dieser App.',
       'Startet gemeinsam am Startpunkt und drückt gleichzeitig „Start“.',
-      'Fahrt mit der U-Bahn oder geht zu euren 3 Sehenswürdigkeiten. Die App zeigt immer nur das nächste Ziel.',
+      'Fahrt mit der U-Bahn oder geht zu euren 3 Sehenswürdigkeiten. Die App verrät immer erst das nächste Ziel.',
       'Tippt dort auf „Angekommen“. Die ausgeloste Person nimmt eine falsche Stadtführung auf: mindestens 1 Minute, mit der normalen Kamera.',
-      'Nach 1:30 Minuten läuft die Uhr weiter. Nach der dritten Station geht es zum gemeinsamen Zielpunkt. Dort steht die Endzeit fest.',
+      'Nach 1:30 Minuten läuft die Uhr weiter. Nach der dritten Station geht es zum gemeinsamen Zielort. Dort steht die Endzeit fest.',
       'Vergleicht eure Zeiten. Jede Person im schnelleren Team bekommt 1 Punkt.',
     ],
   },

@@ -1,9 +1,11 @@
 // Regeln von „The Race“ ohne React und ohne Netz. Die Uhr rechnet nur mit gespeicherten Zeitpunkten,
 // stimmt also auch nach gesperrtem Handy, Absturz oder Neustart.
 
+import { ROUTES, START_OFFSET_MS, TEST_ROUTE } from './routes';
+
 /** Stationen je Team, an denen eine Führung aufgenommen wird. */
 export const STOP_COUNT = 3;
-/** Etappen: drei Stationen und der gemeinsame Zielpunkt. */
+/** Etappen: drei Stationen und der gemeinsame Zielort. */
 export const LEG_COUNT = STOP_COUNT + 1;
 export const TEAM_SIZE = 3;
 export const COUNTDOWN_MS = 3_000;
@@ -11,7 +13,7 @@ export const PAUSE_MS = 90_000;
 /** Kürzere Pause beim Ausprobieren mit simuliertem Weg. */
 export const SIMULATED_PAUSE_MS = 10_000;
 /** Weiter entfernt fragt „Angekommen“ nach. */
-export const ARRIVAL_RADIUS_M = 100;
+export const ARRIVAL_RADIUS_M = 150;
 /** Ungenauere Messungen sind unbrauchbar. Sprünge genauer Punkte bleiben dagegen erhalten (U-Bahn). */
 export const MAX_ACCURACY_M = 100;
 /** Ab dieser Lücke in Zeit und Weg gilt die Strecke als ohne GPS zurückgelegt. */
@@ -22,9 +24,9 @@ const GAP_M = 100;
 const FRESH_MS = 60_000;
 
 export type Place = { name: string; lat: number; lon: number };
-export type Team = { name: string; players: number[]; stops: (Place | null)[] };
-/** `names`: Spielernamen je Platz, damit die Vorbereitung auf dem zweiten Handy vollständig ist. */
-export type RaceSetup = { start: Place | null; finish: Place | null; teams: [Team, Team]; names?: string[] };
+export type Team = { name: string; players: number[] };
+/** `names`: Spielernamen je Platz, damit sie auch auf dem zweiten Handy stehen. */
+export type RaceSetup = { teams: [Team, Team]; names?: string[] };
 
 export type Arrival = { at: number; distance: number | null; forced?: boolean };
 export type Run = {
@@ -45,41 +47,26 @@ export type Run = {
 export type TrackPoint = [t: number, lat: number, lon: number, accuracy: number];
 
 export const emptySetup = (): RaceSetup => ({
-  start: null,
-  finish: null,
   teams: [
-    { name: '', players: [0, 1, 2], stops: [null, null, null] },
-    { name: '', players: [3, 4, 5], stops: [null, null, null] },
+    { name: '', players: [0, 1, 2] },
+    { name: '', players: [3, 4, 5] },
   ],
 });
 
-export const teamName = (setup: RaceSetup, team: number) => setup.teams[team].name.trim() || `Team ${team + 1}`;
+export const TEAM_LABELS = ['Team A', 'Team B'];
+export const teamName = (setup: RaceSetup, team: number) => setup.teams[team].name.trim() || TEAM_LABELS[team];
 
-/** Alle Orte eines Teams in Reihenfolge, zuletzt der gemeinsame Zielpunkt. Nur mit vollständiger Vorbereitung. */
-export const targetsOf = (setup: RaceSetup, team: number) => [...setup.teams[team].stops, setup.finish] as Place[];
+/** Orte dieses Laufs. Beim Ausprobieren sind es erfundene. */
+export const routeOf = (run: Run) => (run.simulated ? TEST_ROUTE : ROUTES[run.team]);
 
-/** Was in der Vorbereitung noch fehlt. */
-export function missing(setup: RaceSetup): string[] {
-  const list: string[] = [];
-  if (!setup.start) list.push('Startpunkt');
-  setup.teams.forEach((team, i) => {
-    if (team.players.length !== TEAM_SIZE) list.push(`${teamName(setup, i)}: 3 Personen`);
-    const open = team.stops.filter((s) => !s).length;
-    if (open) list.push(`${teamName(setup, i)}: ${open} ${open === 1 ? 'Station' : 'Stationen'}`);
-  });
-  if (!setup.finish) list.push('Zielpunkt');
-  return list;
-}
+/** Beide Teams haben genau drei Personen. */
+export const teamsComplete = (setup: RaceSetup) => setup.teams.every((t) => t.players.length === TEAM_SIZE);
 
-const isPlace = (p: any): p is Place =>
-  !!p && typeof p.name === 'string' && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 && typeof p.lat === 'number' && typeof p.lon === 'number';
-const toPlace = (p: any): Place | null => (isPlace(p) ? { name: p.name.slice(0, 80), lat: p.lat, lon: p.lon } : null);
-
-/** Name einer Person: der von diesem Handy, sonst der aus der geteilten Vorbereitung. */
+/** Name einer Person: der von diesem Handy, sonst der aus der geteilten Teams. */
 export const personName = (setup: RaceSetup, names: string[], player: number) =>
   names[player]?.trim() || setup.names?.[player]?.trim() || `Person ${player + 1}`;
 
-/** Liest eine gespeicherte oder geteilte Vorbereitung. null = nicht lesbar. */
+/** Liest gespeicherte oder geteilte Teams. null = nicht lesbar. */
 export function parseSetup(raw: string | null): RaceSetup | null {
   try {
     // Beim Teilen über Nachrichten kommt manchmal Text davor oder danach mit.
@@ -92,10 +79,9 @@ export function parseSetup(raw: string | null): RaceSetup | null {
       players: (Array.isArray(team?.players) ? team.players : []).filter(
         (p: any) => Number.isInteger(p) && p >= 0 && p < 6 && !used.has(p) && used.add(p),
       ),
-      stops: Array.from({ length: STOP_COUNT }, (_, i) => toPlace(team?.stops?.[i])),
     })) as [Team, Team];
     const names = Array.isArray(data.names) ? data.names.slice(0, 6).map((n: any) => (typeof n === 'string' ? n.slice(0, 20) : '')) : undefined;
-    return { start: toPlace(data.start), finish: toPlace(data.finish), teams, ...(names ? { names } : {}) };
+    return { teams, ...(names ? { names } : {}) };
   } catch {
     return null;
   }
@@ -157,7 +143,10 @@ export function legTimes(run: Run, now: number): number[] {
   const count = Math.min(LEG_COUNT, run.arrivals.length + 1);
   return Array.from({ length: count }, (_, i) => Math.max(0, (run.arrivals[i]?.at ?? now) - legStart(run, i)));
 }
-export const totalTime = (run: Run, now: number) => legTimes(run, now).reduce((a, b) => a + b, 0);
+/** Zeit, mit der die Uhr dieses Teams beginnt. */
+export const startOffset = (run: Run) => START_OFFSET_MS[run.team];
+/** Gesamtzeit einschließlich Startwert. Für Team B anfangs negativ. */
+export const totalTime = (run: Run, now: number) => legTimes(run, now).reduce((a, b) => a + b, startOffset(run));
 export const finished = (run: Run) => run.arrivals.length === LEG_COUNT;
 
 /** Meldet die Ankunft an genau dieser Station. Doppeltes Tippen ändert nichts. */
@@ -222,9 +211,8 @@ export function distanceTo(target: Place, last: TrackPoint | null, now: number):
 }
 
 /** Weg je Abschnitt fürs Video. Abschnitte ohne GPS werden zur gestrichelten Luftlinie. */
-export function legSegments(setup: RaceSetup, run: Run, track: readonly TrackPoint[]): Segment[][] {
-  const start = setup.start!;
-  const stops = targetsOf(setup, run.team);
+export function legSegments(run: Run, track: readonly TrackPoint[]): Segment[][] {
+  const { start, targets: stops } = routeOf(run);
   const toCoord = (p: Place): Coord => [p.lon, p.lat];
   let from = toCoord(start);
   return stops.map((stop, i) => {
@@ -252,11 +240,11 @@ export function legSegments(setup: RaceSetup, run: Run, track: readonly TrackPoi
 }
 
 /** Erfundener Weg zum Ausprobieren: je Abschnitt 20 Sekunden, dazwischen eine U-Bahn-Lücke. */
-export function simulatedPoint(setup: RaceSetup, run: Run, now: number): TrackPoint | null {
+export function simulatedPoint(run: Run, now: number): TrackPoint | null {
   const index = run.arrivals.length;
   if (index >= LEG_COUNT || now < legStart(run, index)) return null;
-  const stops = targetsOf(setup, run.team);
-  const from = index === 0 ? setup.start! : stops[index - 1];
+  const { start, targets: stops } = routeOf(run);
+  const from = index === 0 ? start : stops[index - 1];
   const to = stops[index];
   const f = Math.min(1, (now - legStart(run, index)) / 20_000);
   if (f > 0.35 && f < 0.65) return null;
@@ -264,13 +252,15 @@ export function simulatedPoint(setup: RaceSetup, run: Run, now: number): TrackPo
   return [now, from.lat + (to.lat - from.lat) * f + bend, from.lon + (to.lon - from.lon) * f - bend, 8];
 }
 
-/** 3725000 → "1:02:05", 65000 → "1:05" */
+/** 3725000 → "1:02:05", 65000 → "1:05", -5000 → "−0:05" */
 export function formatTime(ms: number): string {
-  const s = Math.floor(ms / 1000);
+  const whole = Math.floor(ms / 1000);
+  const sign = whole < 0 ? '−' : '';
+  const s = Math.abs(whole);
   const two = (n: number) => String(n).padStart(2, '0');
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+  return h ? `${sign}${h}:${two(m)}:${two(s % 60)}` : `${sign}${m}:${two(s % 60)}`;
 }
 
 export const formatDistance = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);

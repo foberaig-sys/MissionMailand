@@ -2,8 +2,8 @@
 
 Partyspiel für eine Gruppenreise zu sechst nach Mailand: täglich eine Geheimmission auf dem Fahrschein,
 ein geführter Ablauf über vier Tage, Punktestand und Regeln. Gebaut mit **Expo / React Native** (SDK 58).
-Die App braucht kein Konto, und alle Daten bleiben auf dem jeweiligen iPhone. Internet brauchen nur die Kartenbilder,
-die Ortssuche und das Video von „The Race“.
+Die App braucht kein Konto, und alle Daten bleiben auf dem jeweiligen iPhone. Internet brauchen nur die Kartenbilder
+und das Video von „The Race“.
 
 > Vorsicht, Spoiler: Alle Missionen stehen im Klartext in `src/game/content.ts`.
 
@@ -91,17 +91,17 @@ Apple den ersten Build, das kann Tage dauern.
 
 ## The Race
 
-1. **Vorbereiten:** Auf der Startseite „The Race“ antippen → „The Race öffnen“ → „Vorbereitung“. Startpunkt, Teams, je
-   3 Stationen und den gemeinsamen Zielpunkt eintragen. Das bleibt gespeichert, auch wenn am 30.12. das echte Spiel startet.
-2. **Zweites iPhone:** App genauso installieren. „Vorbereitung teilen“, den Text ans andere Handy schicken und dort einfügen.
-3. **Fest einbauen (freiwillig):** Den geteilten Text in `src/race/preset.ts` statt `null` einsetzen. Dann hat jedes neu
-   installierte Handy die Vorbereitung schon.
-4. **Ausprobieren:** „Mit simuliertem Weg testen“ spielt ein ganzes Rennen in etwa 2 Minuten, samt U-Bahn-Lücke und Video.
+1. **Routen:** Start, Stationen und Zielort beider Teams stehen fest in `src/race/routes.ts`, ebenso der Startwert der Uhr
+   (Team B beginnt bei −2:00). Vor dem Start verrät die App nur den Startpunkt.
+2. **Teams:** Auf der Startseite „The Race“ antippen, dann „The Race öffnen“. Dort Namen und Personen eintragen. Beim Start wählt jedes
+   Handy Team A oder B.
+3. **Zweites iPhone:** App genauso installieren. „Teams teilen“, den Text ans andere Handy schicken und dort einfügen.
+4. **Ausprobieren:** „Mit simuliertem Weg testen“ spielt ein ganzes Rennen mit erfundenen Orten in etwa 2 Minuten, samt U-Bahn-Lücke und Video.
 
 Der Weg wird auch bei gesperrtem iPhone aufgezeichnet; es genügt „Beim Verwenden der App“. Wer die App im
 App-Umschalter wegwischt, stoppt die Aufzeichnung bis zum nächsten Öffnen. Die Uhr stimmt trotzdem.
 
-Karte: [OpenFreeMap](https://openfreemap.org) mit Daten von OpenStreetMap. Suche: Nominatim, nur auf Knopfdruck.
+Karte: [OpenFreeMap](https://openfreemap.org) mit Daten von OpenStreetMap.
 Die Quellenangabe auf Karte und Video ist Pflicht und muss stehen bleiben.
 
 ## Avatare einsetzen
@@ -122,6 +122,7 @@ npm run typecheck  # TypeScript
 | `src/game/plan.ts` | Ablauf: welche Challenge an welchem Tag, Schritte, Anleitung |
 | `src/game/sidequests.ts` | Fragen der Sidequests |
 | `src/race/race.ts` | Regeln, Uhr und Weg von „The Race“ (reine Funktionen) |
+| `src/race/routes.ts` | Feste Orte und Startwert der Uhr |
 | `src/race/page/` | Karte und Video; nach Änderungen `npm run build:map` ausführen |
 | `src/ui/avatars.ts` | Avatare der Spieler |
 | `src/game/game.ts` | Spiellogik (reine Funktionen) |

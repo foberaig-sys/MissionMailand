@@ -173,7 +173,7 @@ async function render(map: MapLibre, canvas: HTMLCanvasElement, data: VideoData,
     else if (t < outroFrom && inLeg >= LEG) {
       const stop = data.stops[leg];
       drawCard(ctx, `${stop.guide ? `Station ${leg + 1}` : 'Ziel'} · ${stop.time}`, stop.name, stop.guide ? `Führung: ${stop.guide}` : '', clamp((inLeg - LEG) / 0.25));
-    } else if (t >= outroFrom) drawCard(ctx, data.team, data.total, 'Gesamtzeit ohne Aufnahmen', clamp((t - outroFrom - 1) / 0.4), true);
+    } else if (t >= outroFrom) drawCard(ctx, data.team, data.total, data.totalNote, clamp((t - outroFrom - 1) / 0.4), true);
     drawAttribution(ctx);
     await onFrame(frame, count);
   }

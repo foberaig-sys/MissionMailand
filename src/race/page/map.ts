@@ -160,7 +160,6 @@ try {
   map.on('resize', () => {
     if (fitted) fit();
   });
-  map.on('click', (e) => post({ type: 'tap', lon: e.lngLat.lng, lat: e.lngLat.lat }));
   void loadStyle();
   void mapStyle.then((style) => map.setStyle(style, { diff: false }));
   (window as any).receive = receive;
