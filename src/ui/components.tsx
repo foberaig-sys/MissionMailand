@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { Children, Fragment, type PropsWithChildren, type ReactNode } from 'react';
+import { Children, Fragment, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -45,15 +45,20 @@ export function Page({ children }: PropsWithChildren) {
 }
 
 /** Blatt von unten: Titel, „Fertig“ und fester Fuß für die Hauptaktion. */
-export function Sheet({ title, close = 'Fertig', footer, fullScreen, children }: PropsWithChildren<{
+export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, children }: PropsWithChildren<{
   title: string;
   close?: string;
   footer?: ReactNode;
   /** Reicht bis unter die Statusleiste und braucht deshalb oben Abstand. */
   fullScreen?: boolean;
+  /** Füllt den sichtbaren Bereich ganz aus; der übrige Inhalt beginnt erst darunter. `showMore` blättert dorthin. */
+  first?: (showMore: () => void) => ReactNode;
 }>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [visible, setVisible] = useState(0);
+  const [firstHeight, setFirstHeight] = useState(0);
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <View style={[styles.sheetHeader, fullScreen && { paddingTop: insets.top + 8 }]}>
@@ -63,9 +68,16 @@ export function Sheet({ title, close = 'Fertig', footer, fullScreen, children }:
         <TextButton label={close} onPress={dismiss} />
       </View>
       <ScrollView
+        ref={scroll}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
+        onLayout={(e) => setVisible(e.nativeEvent.layout.height)}
         contentContainerStyle={[styles.page, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>
+        {first && (
+          <View style={{ minHeight: visible - 8 - Math.max(insets.bottom, 16) }} onLayout={(e) => setFirstHeight(e.nativeEvent.layout.height)}>
+            {first(() => scroll.current?.scrollTo({ x: 0, y: firstHeight, animated: true }))}
+          </View>
+        )}
         {children}
       </ScrollView>
       {footer && (

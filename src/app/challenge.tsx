@@ -86,8 +86,19 @@ export default function ChallengeScreen() {
       },
     );
 
-  return (
-    <Sheet title={DAYS[day].label}>
+  /** Unten in der Karte: gemeinsam überspringen und der Weg zur Anleitung, die erst unter dem Bildschirmrand beginnt. */
+  const foot = (showMore?: () => void) => (
+    <View style={styles.foot}>
+      {!challengeProgress(state, day, kind).complete && <Button label="Challenge gemeinsam überspringen" kind="secondary" onPress={skipAll} />}
+      <Pressable accessibilityRole="button" accessibilityLabel="Anleitung ansehen" onPress={showMore} style={({ pressed }) => [styles.more, pressed && { opacity: 0.5 }]}>
+        <Text style={[type.subhead, { color: theme.secondary }]}>So geht’s</Text>
+        <Symbol name="chevron.down" size={13} color={theme.secondary} />
+      </Pressable>
+    </View>
+  );
+
+  const top = (showMore?: () => void) => (
+    <>
       <View style={styles.head}>
         <Symbol name={info.symbol} size={30} color={theme.thread} />
         <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
@@ -103,14 +114,17 @@ export default function ChallengeScreen() {
       )}
       {open && kind === 'word' && <Tally day={day} />}
       {open && skipped ? (
-        <Card style={{ marginTop: 18 }}>
-          <View style={styles.action}>
-            <Text style={[type.headline, styles.centerText, { color: theme.text }]}>Ihr habt diese Challenge übersprungen.</Text>
-            <Button label="Doch spielen" kind="secondary" onPress={() => resumeChallenge(day, kind)} />
+        <Card style={styles.fill}>
+          <View style={styles.body}>
+            <View style={styles.action}>
+              <Text style={[type.headline, styles.centerText, { color: theme.text }]}>Ihr habt diese Challenge übersprungen.</Text>
+              <Button label="Doch spielen" kind="secondary" onPress={() => resumeChallenge(day, kind)} />
+            </View>
+            {foot(showMore)}
           </View>
         </Card>
       ) : open ? (
-        <Card style={{ marginTop: 18 }}>
+        <Card style={styles.fill}>
           <View accessible style={[styles.active, { backgroundColor: theme.sun }]}>
             {active.player !== undefined && <Avatar player={active.player} size={48} />}
             <View style={{ flex: 1, gap: 1 }}>
@@ -118,29 +132,32 @@ export default function ChallengeScreen() {
               <Text style={[type.headline, { color: theme.onSun }]}>{stepTitle(state, active)}</Text>
             </View>
           </View>
-          {result && !result.skipped ? (
-            <View style={styles.action}>
-              <Text style={[type.headline, styles.centerText, { color: theme.text }]}>{resultText(state, active, result)}</Text>
-              {active.part === 'draw' ? (
-                <Button label="Mission noch einmal ansehen" kind="secondary" onPress={() => router.push({ pathname: '/mission', params: { day, player: active.player } })} />
-              ) : (
-                <Button label="Rückgängig machen" kind="secondary" onPress={() => undoStep(active.id)} />
-              )}
-            </View>
-          ) : (
-            <View style={styles.action}>
-              {/* key: Auswahl nie in den nächsten Schritt mitnehmen */}
-              <Action key={active.id} step={active} onDone={finish} onDraw={() => {
-                  drawing.current = true;
-                  setChosen(undefined);
-                }} />
-              {!result && active.player !== undefined && (
-                <View style={styles.skip}>
-                  <TextButton label={`Nur ${playerName(state, active.player)} überspringen`} onPress={() => finish({ skipped: true })} />
-                </View>
-              )}
-            </View>
-          )}
+          <View style={styles.body}>
+            {result && !result.skipped ? (
+              <View style={styles.action}>
+                <Text style={[type.headline, styles.centerText, { color: theme.text }]}>{resultText(state, active, result)}</Text>
+                {active.part === 'draw' ? (
+                  <Button label="Mission noch einmal ansehen" kind="secondary" onPress={() => router.push({ pathname: '/mission', params: { day, player: active.player } })} />
+                ) : (
+                  <Button label="Rückgängig machen" kind="secondary" onPress={() => undoStep(active.id)} />
+                )}
+              </View>
+            ) : (
+              <View style={styles.action}>
+                {/* key: Auswahl nie in den nächsten Schritt mitnehmen */}
+                <Action key={active.id} step={active} onDone={finish} onDraw={() => {
+                    drawing.current = true;
+                    setChosen(undefined);
+                  }} />
+                {!result && active.player !== undefined && (
+                  <View style={styles.skip}>
+                    <TextButton label={`Nur ${playerName(state, active.player)} überspringen`} onPress={() => finish({ skipped: true })} />
+                  </View>
+                )}
+              </View>
+            )}
+            {foot(showMore)}
+          </View>
         </Card>
       ) : (
         <>
@@ -150,10 +167,12 @@ export default function ChallengeScreen() {
           {kind === 'race' && <Button label="The Race ausprobieren" kind="secondary" style={{ marginTop: 14 }} onPress={() => router.push('/race')} />}
         </>
       )}
+    </>
+  );
 
-      {open && !challengeProgress(state, day, kind).complete && (
-        <Button label="Challenge gemeinsam überspringen" kind="secondary" style={{ marginTop: 12 }} onPress={skipAll} />
-      )}
+  return (
+    <Sheet title={DAYS[day].label} first={open ? top : undefined}>
+      {!open && top()}
 
       <SectionTitle>So geht’s</SectionTitle>
       <Card>
@@ -379,6 +398,11 @@ const styles = StyleSheet.create({
   head: { alignItems: 'center', gap: 4, paddingTop: 8 },
   active: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   action: { padding: 16, gap: 10 },
+  /** Die Karte reicht bis zum unteren Bildschirmrand. */
+  fill: { marginTop: 18, flexGrow: 1 },
+  body: { flexGrow: 1, justifyContent: 'space-between' },
+  foot: { paddingHorizontal: 16, paddingBottom: 4, gap: 4 },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 },
   skip: { alignItems: 'center' },
   centerText: { textAlign: 'center' },
   result: { alignItems: 'center', gap: 4, paddingVertical: 8 },
