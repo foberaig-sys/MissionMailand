@@ -143,10 +143,8 @@ try {
     touchPitch: false,
   });
   map.touchZoomRotate.disableRotation();
-  map.addControl(
-    new maplibregl.AttributionControl({ compact: false, customAttribution: 'OpenFreeMap © OpenMapTiles · Daten von OpenStreetMap' }),
-    'bottom-left',
-  );
+  // Die Quellenangabe liefert OpenFreeMap mit der Karte.
+  map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left');
   map.on('style.load', () => {
     addLayers();
     draw();
@@ -164,11 +162,7 @@ try {
   });
   map.on('click', (e) => post({ type: 'tap', lon: e.lngLat.lng, lat: e.lngLat.lat }));
   void loadStyle();
-  void mapStyle.then((style) => {
-    // Die Quellenangabe steht schon fest da, nicht doppelt anzeigen.
-    for (const source of Object.values(style.sources)) if ('attribution' in source) source.attribution = '';
-    map.setStyle(style, { diff: false });
-  });
+  void mapStyle.then((style) => map.setStyle(style, { diff: false }));
   (window as any).receive = receive;
   post({ type: 'ready' });
 } catch (error) {
