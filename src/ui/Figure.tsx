@@ -11,8 +11,8 @@ import { haptic } from './haptics';
 const RATIO = 440 / 980;
 const FLOOR = 22;
 
-/** Bühne, auf die die Person als Ganzkörperfigur springt und dann ihre eigene Pose einnimmt. */
-export function Figure({ player }: { player: number }) {
+/** Bühne, auf die die Person als Ganzkörperfigur springt und dann ihre eigene Pose einnimmt. `height`: ohne Bühne, direkt auf dem Hintergrund. */
+export function Figure({ player, height: free }: { player: number; height?: number }) {
   const { state } = useGame();
   const { height: screen } = useWindowDimensions();
   const figure = figureFor(state.names[player]);
@@ -58,9 +58,9 @@ export function Figure({ player }: { player: number }) {
     };
   }, [known, enter, hop, pose]);
 
-  if (!figure) return <Avatar player={player} size={96} />;
+  if (!figure) return <Avatar player={player} size={free ? Math.min(free * 0.6, 200) : 96} ring={!!free} />;
 
-  const stage = Math.min(screen * 0.5, 460);
+  const stage = free ?? Math.min(screen * 0.5, 460);
   const height = stage - FLOOR - 26;
   const size = { width: height * RATIO, height };
   const translateY = Animated.add(
@@ -70,7 +70,7 @@ export function Figure({ player }: { player: number }) {
   const shadow = Animated.multiply(enter, hop.interpolate({ inputRange: [0, 1], outputRange: [1, 0.75] }));
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={playerName(state, player)} style={[styles.stage, { height: stage, backgroundColor: colorOf(state, player).color }]}>
+    <View accessible accessibilityRole="image" accessibilityLabel={playerName(state, player)} style={[styles.stage, { height: stage, backgroundColor: free ? 'transparent' : colorOf(state, player).color }]}>
       <Animated.View style={[styles.shadow, { backgroundColor: '#000000', width: height * 0.4, height: height * 0.4, bottom: FLOOR + 6 - height * 0.2, transform: [{ scaleX: shadow }, { scaleY: 0.12 }] }]} />
       <Animated.View style={[styles.figure, size, { transform: [{ translateY }] }]}>
         <Animated.Image

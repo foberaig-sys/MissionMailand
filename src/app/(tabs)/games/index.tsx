@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, Rect } from 'react-native-svg';
 
 import { questsFor, SIDEQUESTS } from '../../../game/sidequests';
 import { themeFor, themeInfo, THEMES } from '../../../game/themes';
+import { GameIcon, Glow } from '../../../games/icons';
 import { GAMES } from '../../../games/logic';
+import { LOOK } from '../../../games/ui';
 import { useGame } from '../../../store';
 import { Footnote, PagedPage } from '../../../ui/components';
 import { Symbol } from '../../../ui/Symbol';
@@ -27,15 +30,21 @@ function MiniGames() {
   return (
     <>
       <View style={styles.grid}>
-        {GAMES.map(({ id, title, symbol, color, crowd }) => (
+        {GAMES.map(({ id, title, color, crowd }) => (
           <Pressable
             key={id}
             accessibilityRole="button"
             accessibilityLabel={`${title}, ${crowd}`}
             onPress={() => router.push({ pathname: '/game', params: { id } })}
             style={({ pressed }) => [styles.tile, { backgroundColor: color }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}>
-            <Symbol name={symbol} size={60} color="#FFFFFF" />
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[type.title2, { color: '#FFFFFF' }]}>
+            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+              <Defs>
+                <Glow id={`tile-${id}`} cx={0.5} cy={0.38} r={0.75} list={[[0, '#FFFFFF', 0.34], [0.5, '#FFFFFF', 0.05], [1, '#000000', 0.34]]} />
+              </Defs>
+              <Rect width="100%" height="100%" fill={`url(#tile-${id})`} />
+            </Svg>
+            <GameIcon id={id} size={112} />
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontFamily: LOOK[id].font }]}>
               {title}
             </Text>
           </Pressable>
@@ -86,7 +95,8 @@ function Sidequests() {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  tile: { width: '48.4%', aspectRatio: 1, borderRadius: 28, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 8 },
+  tile: { width: '48.4%', aspectRatio: 1, borderRadius: 28, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8, overflow: 'hidden' },
+  name: { color: '#FFFFFF', fontSize: 21, lineHeight: 27, fontWeight: '700', textShadowColor: '#00000080', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18, minHeight: 104, borderRadius: 24, borderCurve: 'continuous' },
   icon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });

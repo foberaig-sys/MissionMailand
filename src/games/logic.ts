@@ -1,6 +1,4 @@
 // Regeln der Mini-Games ohne React. Zufall kommt von außen, damit sich alles testen lässt.
-import type { SFSymbol } from 'sf-symbols-typescript';
-
 import { isTheme, type ThemeId } from '../game/themes';
 import type { Themed } from './content';
 
@@ -10,7 +8,8 @@ export type GameId = 'bus' | 'imposter' | 'forehead' | 'bomb' | 'scale' | 'bluff
 export type GameInfo = {
   id: GameId;
   title: string;
-  symbol: SFSymbol;
+  /** Ein Satz für die Startseite des Spiels. */
+  tagline: string;
   /** Farbe der Karte und des Spiels. Weiße Schrift muss darauf lesbar sein. */
   color: string;
   /** Wie viele mitspielen. Fehlt, wenn niemand ausgewählt werden muss. */
@@ -22,7 +21,7 @@ export type GameInfo = {
 
 export const GAMES: readonly GameInfo[] = [
   {
-    id: 'bus', title: 'Busfahren', symbol: 'bus.fill', color: '#1E7A46', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
+    id: 'bus', title: 'Busfahren', tagline: 'Vier Karten, vier Tipps. Wer falsch liegt, trinkt.', color: '#1E7A46', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
     how: [
       'Jeder sammelt vier Karten. Vor jedem Aufdecken wird getippt.',
       'Runde 1: Rot oder Schwarz? Es geht um 1 Schluck.',
@@ -33,7 +32,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'imposter', title: 'Imposter', symbol: 'person.fill.questionmark', color: '#6A35B0', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
+    id: 'imposter', title: 'Imposter', tagline: 'Alle kennen das Wort. Nur eine Person blufft.', color: '#6A35B0', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
     how: [
       'Gebt das Handy reihum weiter. Alle sehen dasselbe geheime Wort, nur der Imposter sieht bloß das Thema.',
       'Sagt der Reihe nach je einen Hinweis zum Wort. Nicht zu deutlich, sonst errät es der Imposter.',
@@ -42,7 +41,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'forehead', title: 'Stirnraten', symbol: 'brain.head.profile', color: '#BF560A', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    id: 'forehead', title: 'Stirnraten', tagline: '60 Sekunden, ein Zettel, viele Hinweise.', color: '#BF560A', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
     how: [
       'Eine Person hält sich das Handy quer an die Stirn, der Bildschirm zeigt zu den anderen.',
       'Die anderen erklären den Begriff, ohne ihn zu nennen.',
@@ -51,7 +50,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'bomb', title: 'Tick Tack', symbol: 'timer', color: '#B42318', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    id: 'bomb', title: '...BOOM', tagline: 'Antworten, weitergeben, nicht hochgehen.', color: '#B42318', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
     how: [
       'Die App nennt ein Stichwort und zündet die Bombe. Wie lange sie tickt, weiß niemand.',
       'Sagt etwas Passendes und gebt das Handy sofort weiter. Nichts zählt doppelt.',
@@ -59,7 +58,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'scale', title: 'Skala', symbol: 'gauge.with.needle.fill', color: '#0B7285', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    id: 'scale', title: 'Skala', tagline: 'Ein Hinweis, ein Zeiger, ein geheimer Punkt.', color: '#0B7285', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
     how: [
       'Eine Person sieht einen geheimen Punkt zwischen zwei Gegensätzen.',
       'Sie nennt einen Hinweis, der genau dort liegt, zum Beispiel ein Gericht zwischen „mild“ und „scharf“.',
@@ -68,7 +67,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'bluff', title: 'Bluff', symbol: 'eyes', color: '#A82465', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
+    id: 'bluff', title: 'Bluff', tagline: 'Erfinde die beste Lüge und finde die Wahrheit.', color: '#A82465', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
     how: [
       'Zu einer kuriosen Frage erfindet jeder heimlich eine glaubwürdige falsche Antwort.',
       'Danach geht das Handy noch einmal herum und jeder sucht die echte.',
@@ -76,7 +75,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'finger', title: 'Letzter Finger', symbol: 'hand.point.up.left.fill', color: '#1467D8', crowd: '2 bis 5 Personen', themed: true,
+    id: 'finger', title: 'Letzter Finger', tagline: 'Alle Finger drauf. Einer bleibt übrig.', color: '#1467D8', crowd: '2 bis 5 Personen', themed: true,
     how: [
       'Legt alle gleichzeitig einen Finger auf den Bildschirm und haltet still.',
       'Die App lässt einen Finger nach dem anderen ausscheiden.',
@@ -116,23 +115,22 @@ export function deckOf<T>(pool: Record<Themed, readonly T[]>, random: Random = M
 export type Suit = 'hearts' | 'diamonds' | 'spades' | 'clubs';
 /** `value`: 2–10, 11 Bube, 12 Dame, 13 König, 14 Ass. */
 export type PlayingCard = { suit: Suit; value: number };
-export const SUITS: readonly { id: Suit; name: string; sign: string }[] = [
-  // U+FE0E verhindert, dass iOS daraus bunte Emojis macht.
-  { id: 'hearts', name: 'Herz', sign: '♥\uFE0E' },
-  { id: 'diamonds', name: 'Karo', sign: '♦\uFE0E' },
-  { id: 'spades', name: 'Pik', sign: '♠\uFE0E' },
-  { id: 'clubs', name: 'Kreuz', sign: '♣\uFE0E' },
+export const SUITS: readonly { id: Suit; name: string }[] = [
+  { id: 'hearts', name: 'Herz' },
+  { id: 'diamonds', name: 'Karo' },
+  { id: 'spades', name: 'Pik' },
+  { id: 'clubs', name: 'Kreuz' },
 ];
 export const isRed = ({ suit }: PlayingCard) => suit === 'hearts' || suit === 'diamonds';
 export const rankOf = ({ value }: PlayingCard) => ({ 11: 'B', 12: 'D', 13: 'K', 14: 'A' })[value] ?? `${value}`;
 export const fullDeck = (): PlayingCard[] => SUITS.flatMap(({ id }) => Array.from({ length: 13 }, (_, i) => ({ suit: id, value: i + 2 })));
 
 export type Guess = 'red' | 'black' | 'higher' | 'lower' | 'inside' | 'outside' | Suit;
-export const BUS_ROUNDS: readonly { question: string; options: readonly { id: Guess; label: string }[] }[] = [
+export const BUS_ROUNDS: readonly { question: string; options: readonly { id: Guess; label: string; suit?: Suit }[] }[] = [
   { question: 'Rot oder Schwarz?', options: [{ id: 'red', label: 'Rot' }, { id: 'black', label: 'Schwarz' }] },
   { question: 'Höher oder tiefer?', options: [{ id: 'higher', label: 'Höher' }, { id: 'lower', label: 'Tiefer' }] },
   { question: 'Innerhalb oder außerhalb?', options: [{ id: 'inside', label: 'Innerhalb' }, { id: 'outside', label: 'Außerhalb' }] },
-  { question: 'Welches Symbol?', options: SUITS.map(({ id, name, sign }) => ({ id, label: `${sign} ${name}` })) },
+  { question: 'Welches Symbol?', options: SUITS.map(({ id, name }) => ({ id, label: name, suit: id })) },
 ];
 
 /** Stimmt der Tipp? Bei gleichem Wert in Runde 2 und 3 entscheidet die Hausregel `tieWins`. */

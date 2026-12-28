@@ -1,7 +1,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Text, useWindowDimensions, View } from 'react-native';
 
 import { PLAYER_COUNT } from '../game/game';
 import type { ThemeId } from '../game/themes';
@@ -10,22 +10,34 @@ import { Bomb } from '../games/Bomb';
 import { Bus } from '../games/Bus';
 import { Finger } from '../games/Finger';
 import { Forehead } from '../games/Forehead';
+import { GameIcon } from '../games/icons';
 import { Imposter } from '../games/Imposter';
-import { GAMES } from '../games/logic';
+import { GAMES, type GameInfo } from '../games/logic';
 import { Scale } from '../games/Scale';
-import { GameButton, GameSheet, type PlayProps } from '../games/ui';
+import { useSounds } from '../games/sound';
+import { GameButton, native, Plate, Players, SOFT, Stage, Title, useReduced, type PlayProps } from '../games/ui';
 import { useGame } from '../store';
-import { Card, Footnote, HowTo, PlayerPicker, SectionTitle, Segments } from '../ui/components';
-import { Symbol } from '../ui/Symbol';
-import { type } from '../ui/theme';
+import { Segments } from '../ui/components';
+import { AlwaysDark, type } from '../ui/theme';
 import { ThemeStrip } from '../ui/ThemePicker';
 
-/** Ein Mini-Game: Anleitung, Thema und Mitspieler, danach das Spiel selbst. Nichts davon zählt für die Reise. */
+/** Ein Mini-Game über den ganzen Bildschirm: Startseite, danach das Spiel selbst. Nichts davon zählt für die Reise. */
 export default function GameScreen() {
   useKeepAwake();
-  const { state } = useGame();
+  useSounds();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const game = GAMES.find((g) => g.id === id) ?? GAMES[0];
+  return (
+    <AlwaysDark value>
+      {/* Schwarz, damit beim Beben der Explosion am Rand nichts Helles aufblitzt. */}
+      <View style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden' }}>
+        <Game game={GAMES.find((g) => g.id === id) ?? GAMES[0]} />
+      </View>
+    </AlwaysDark>
+  );
+}
+
+function Game({ game }: { game: GameInfo }) {
+  const { state } = useGame();
   const [min, max] = game.players ?? [0, PLAYER_COUNT];
   const [players, setPlayers] = useState(() => Array.from({ length: PLAYER_COUNT }, (_, i) => i));
   const [theme, setTheme] = useState<ThemeId>(state.themes.mode === 'trip' ? state.themes.trip : 'mix');
@@ -53,43 +65,51 @@ export default function GameScreen() {
   }
 
   const enough = players.length >= min && players.length <= max;
+  // Sortiert, damit das Handy immer in derselben Reihenfolge herumgeht.
+  const toggle = (p: number) => setPlayers((all) => (all.includes(p) ? all.filter((x) => x !== p) : [...all, p].sort((a, b) => a - b)));
   return (
-    <GameSheet game={game} footer={<GameButton color={game.color} label={enough ? 'Los geht’s' : `Mindestens ${min} Personen`} disabled={!enough} onPress={() => setPlaying(true)} />}>
-      <View style={[styles.cover, { backgroundColor: game.color }]}>
-        <Symbol name={game.symbol} size={64} color="#FFFFFF" />
-        <Text style={[type.title, { color: '#FFFFFF' }]}>{game.title}</Text>
-        <Text style={[type.subhead, { color: '#FFFFFF' }]}>{game.crowd}</Text>
-      </View>
-      {game.themed && (
+    <Stage
+      scroll
+      untitled
+      game={game}
+      footer={
         <>
-          <SectionTitle>Thema</SectionTitle>
-          <ThemeStrip value={theme} onChange={setTheme} />
+          {game.themed && <ThemeStrip value={theme} onChange={setTheme} />}
+          {game.players && <Players players={Array.from({ length: PLAYER_COUNT }, (_, i) => i)} selected={players} onPress={toggle} />}
+          {game.id === 'bus' && (
+            <Plate style={{ gap: 8 }}>
+              <Text style={[type.subhead, { color: SOFT, textAlign: 'center' }]}>Gleicher Wert zählt als</Text>
+              <Segments options={['Falsch', 'Richtig']} value={tieWins ? 1 : 0} onChange={(i) => setTieWins(i === 1)} />
+              <Text style={[type.footnote, { color: SOFT, textAlign: 'center' }]}>Wasser oder Saft zählt genauso. Aussetzen ist immer erlaubt.</Text>
+            </Plate>
+          )}
+          <GameButton game={game} height={62} label={enough ? 'Spielen' : `Mindestens ${min} Personen`} disabled={!enough} onPress={() => setPlaying(true)} />
         </>
-      )}
-      {game.players && (
-        <>
-          <SectionTitle detail={`${players.length} dabei`}>Wer spielt mit?</SectionTitle>
-          <Card>
-            {/* Sortiert, damit das Handy immer in derselben Reihenfolge herumgeht. */}
-            <PlayerPicker selected={players} onToggle={(p) => setPlayers((all) => (all.includes(p) ? all.filter((x) => x !== p) : [...all, p].sort((a, b) => a - b)))} />
-          </Card>
-        </>
-      )}
-      {game.id === 'bus' && (
-        <>
-          <SectionTitle>Gleicher Wert zählt als</SectionTitle>
-          <Segments options={['Falsch', 'Richtig']} value={tieWins ? 1 : 0} onChange={(i) => setTieWins(i === 1)} />
-        </>
-      )}
-      <SectionTitle>So geht’s</SectionTitle>
-      <Card>
-        <HowTo steps={game.how} />
-      </Card>
-      {game.id === 'bus' && <Footnote>Schlücke Wasser oder Saft zählen genauso. Jeder darf jederzeit aussetzen.</Footnote>}
-    </GameSheet>
+      }>
+      <Hero game={game} />
+      <Title game={game} size={46} sub={game.tagline}>{game.title}</Title>
+      <Text style={[type.subhead, { color: SOFT, textAlign: 'center', fontWeight: '600' }]}>{game.crowd}</Text>
+    </Stage>
   );
 }
 
-const styles = StyleSheet.create({
-  cover: { alignItems: 'center', gap: 6, paddingVertical: 28, borderRadius: 28, borderCurve: 'continuous' },
-});
+/** Großes Symbol, das sanft schwebt. */
+function Hero({ game }: { game: GameInfo }) {
+  const { height } = useWindowDimensions();
+  const reduced = useReduced();
+  const [float] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduced) return;
+    const to = (toValue: number) => Animated.timing(float, { toValue, duration: 1_900, easing: Easing.inOut(Easing.sin), ...native });
+    const loop = Animated.loop(Animated.sequence([to(1), to(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, [float, reduced]);
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Animated.View style={{ transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [4, -7] }) }, { rotate: float.interpolate({ inputRange: [0, 1], outputRange: ['-1.5deg', '1.5deg'] }) }] }}>
+        <GameIcon id={game.id} size={Math.min(height * (game.id === 'bus' ? 0.24 : 0.29), 270)} />
+      </Animated.View>
+    </View>
+  );
+}

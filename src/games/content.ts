@@ -13,7 +13,7 @@ export const TERMS: Pool<string> = {
   friends: ['Klassenfahrt', 'Gruppenchat', 'Selfie', 'Lagerfeuer', 'Zelt', 'Umzug', 'Spieleabend', 'Schulbank', 'Geheimnis', 'Tagebuch', 'Roadtrip', 'Schnarchen', 'Spitzname', 'Trauzeuge', 'Fahrrad', 'Schneeballschlacht', 'Kissenschlacht', 'Erster Kuss', 'Umarmung', 'Fotoalbum', 'Wecker', 'Ausrede', 'Insiderwitz', 'Freundschaftsarmband', 'Mitbewohner', 'Schwimmbad', 'Sandburg', 'Skiurlaub', 'Hund', 'Ladekabel', 'Verspätung', 'Streit', 'Versteckspiel', 'Baumhaus', 'Postkarte', 'Gänsehaut'],
 };
 
-/** Fragen für Tick Tack: Jede Antwort zählt nur einmal. */
+/** Stichworte für ...BOOM: Jede Antwort zählt nur einmal. */
 export const PROMPTS: Pool<string> = {
   food: ['Pizzabeläge', 'Nudelsorten', 'Eissorten', 'Dinge in einem Kühlschrank', 'Käsesorten', 'Obst mit Kernen', 'Getränke ohne Alkohol', 'Was man mit den Händen isst', 'Gewürze', 'Süßigkeiten', 'Was es zum Frühstück gibt', 'Küchengeräte', 'Gerichte aus Österreich', 'Gemüse, das grün ist'],
   italy: ['Italienische Städte', 'Italienische Wörter', 'Modemarken', 'Automarken', 'Dinge, die man am Domplatz sieht', 'Berühmte Italiener', 'Was in einen Koffer gehört', 'Sehenswürdigkeiten in Europa', 'Fußballvereine', 'Verkehrsmittel', 'Kleidungsstücke', 'Souvenirs', 'Was Touristen ständig tun', 'Länder in Europa'],

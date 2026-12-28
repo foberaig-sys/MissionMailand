@@ -1,3 +1,4 @@
+import { createContext, use } from 'react';
 import { useColorScheme, type TextStyle } from 'react-native';
 
 import { useGame } from '../store';
@@ -35,11 +36,15 @@ const dark: typeof light = {
 
 export type Theme = typeof light;
 
+/** Bereiche, die immer dunkel sind, etwa die Mini-Games. */
+export const AlwaysDark = createContext(false);
+
 /** Dunkel laut Einstellung in der App, sonst laut System. */
 export function useDark(): boolean {
+  const always = use(AlwaysDark);
   const { appearance } = useGame().state;
   const system = useColorScheme();
-  return (appearance === 'auto' ? system : appearance) === 'dark';
+  return always || (appearance === 'auto' ? system : appearance) === 'dark';
 }
 
 export const useTheme = (): Theme => (useDark() ? dark : light);
