@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { playerName } from '../game/game';
+import { useGame } from '../store';
+import { Avatar } from './Avatar';
+import { figureFor } from './avatars';
+import { haptic } from './haptics';
+import { useTheme } from './theme';
+
+/** Seitenverhältnis der freigestellten Bilder. Alle stehen auf derselben Bodenlinie. */
+const RATIO = 440 / 980;
+const FLOOR = 22;
+
+/** Bühne, auf die die Person als Ganzkörperfigur springt und dann ihre eigene Pose einnimmt. */
+export function Figure({ player }: { player: number }) {
+  const { state } = useGame();
+  const theme = useTheme();
+  const { height: screen } = useWindowDimensions();
+  const figure = figureFor(state.names[player]);
+  const [enter] = useState(() => new Animated.Value(0));
+  const [hop] = useState(() => new Animated.Value(0));
+  const [pose] = useState(() => new Animated.Value(0));
+  const known = figure !== undefined;
+
+  useEffect(() => {
+    if (!known) return;
+    let animation: Animated.CompositeAnimation | undefined;
+    let landing: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    const native = { useNativeDriver: Platform.OS !== 'web' };
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (left) return;
+      if (reduce) {
+        // Ohne Bewegung: gleich in der Pose einblenden.
+        enter.setValue(1);
+        animation = Animated.timing(pose, { toValue: 1, duration: 300, ...native });
+      } else {
+        // Wartet, bis das Blatt hochgefahren ist.
+        animation = Animated.sequence([
+          Animated.delay(300),
+          Animated.spring(enter, { toValue: 1, stiffness: 130, damping: 13, mass: 1, restDisplacementThreshold: 0.01, restSpeedThreshold: 0.1, ...native }),
+          Animated.delay(150),
+          Animated.parallel([
+            Animated.sequence([
+              Animated.timing(hop, { toValue: 1, duration: 190, easing: Easing.out(Easing.quad), ...native }),
+              Animated.spring(hop, { toValue: 0, stiffness: 280, damping: 15, mass: 1, ...native }),
+            ]),
+            Animated.sequence([Animated.delay(130), Animated.timing(pose, { toValue: 1, duration: 110, ...native })]),
+          ]),
+        ]);
+        landing = setTimeout(haptic.open, 700);
+      }
+      animation.start();
+    });
+    return () => {
+      left = true;
+      clearTimeout(landing);
+      animation?.stop();
+    };
+  }, [known, enter, hop, pose]);
+
+  if (!figure) return <Avatar player={player} size={96} />;
+
+  const stage = Math.min(screen * 0.5, 460);
+  const height = stage - FLOOR - 26;
+  const size = { width: height * RATIO, height };
+  const translateY = Animated.add(
+    enter.interpolate({ inputRange: [0, 1], outputRange: [stage, 0] }),
+    hop.interpolate({ inputRange: [0, 1], outputRange: [0, -26] }),
+  );
+  const shadow = Animated.multiply(enter, hop.interpolate({ inputRange: [0, 1], outputRange: [1, 0.75] }));
+
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={playerName(state, player)} style={[styles.stage, { height: stage, backgroundColor: theme.sun }]}>
+      <Animated.View style={[styles.shadow, { backgroundColor: theme.onSun, width: height * 0.4, height: height * 0.4, bottom: FLOOR + 6 - height * 0.2, transform: [{ scaleX: shadow }, { scaleY: 0.12 }] }]} />
+      <Animated.View style={[styles.figure, size, { transform: [{ translateY }] }]}>
+        <Animated.Image
+          source={figure.stand}
+          style={[StyleSheet.absoluteFill, size, { opacity: Animated.subtract(1, pose) }]}
+          accessibilityIgnoresInvertColors
+        />
+        <Animated.Image source={figure.pose} style={[StyleSheet.absoluteFill, size, { opacity: pose }]} accessibilityIgnoresInvertColors />
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stage: { alignSelf: 'stretch', alignItems: 'center', overflow: 'hidden', borderRadius: 28, borderCurve: 'continuous' },
+  figure: { position: 'absolute', bottom: FLOOR },
+  shadow: { position: 'absolute', borderRadius: 999, opacity: 0.2 },
+});

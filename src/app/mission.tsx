@@ -10,6 +10,7 @@ import { Avatar } from '../ui/Avatar';
 import { useNow } from '../ui/clock';
 import { Button, dismiss, Sheet } from '../ui/components';
 import { confirm } from '../ui/confirm';
+import { Figure } from '../ui/Figure';
 import { haptic } from '../ui/haptics';
 import { PinSheet } from '../ui/PinSheet';
 import { type, useTheme } from '../ui/theme';
@@ -88,7 +89,7 @@ export default function MissionScreen() {
         )
       }>
       <View style={styles.center}>
-        <Avatar player={player} size={96} />
+        {open ? <Avatar player={player} size={96} /> : <Figure player={player} />}
         {open ? (
           <View style={[styles.mission, { backgroundColor: theme.card }]}>
             <Text style={[type.headline, { color: theme.thread }]}>
@@ -127,7 +128,7 @@ export default function MissionScreen() {
 }
 
 const styles = StyleSheet.create({
-  center: { alignItems: 'center', gap: 12, paddingTop: 40 },
+  center: { alignItems: 'center', gap: 12, paddingTop: 12 },
   text: { textAlign: 'center', maxWidth: 320 },
   mission: { alignSelf: 'stretch', padding: 22, gap: 8, marginTop: 12, borderRadius: 22, borderCurve: 'continuous' },
 });

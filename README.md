@@ -106,7 +106,7 @@ Die Quellenangabe auf Karte und Video ist Pflicht und muss stehen bleiben.
 
 ## Avatare
 
-Die Bilder liegen in `assets/avatars/`. Die App erkennt sie an den ersten zwei Buchstaben des Namens, zum Beispiel „Lu“ für
+Die Porträts liegen in `assets/avatars/`, die Ganzkörperfiguren in `assets/figures/`. Die App erkennt sie an den ersten zwei Buchstaben des Namens, zum Beispiel „Lu“ für
 Lukas oder Luki. Passt kein Bild, erscheint der Anfangsbuchstabe. Zuordnung: `src/ui/avatars.ts`.
 
 ## Entwicklung
