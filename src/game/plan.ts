@@ -11,6 +11,7 @@ import {
   type GameState,
   type LogEntry,
   type StepResult,
+  type WordOrigin,
 } from './game';
 
 export type Kind = 'mission' | 'object' | 'race' | 'word' | 'final';
@@ -91,7 +92,9 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
     symbol: 'exclamationmark.bubble.fill',
     background: true,
     how: [
-      'Legt am Morgen gemeinsam ein Wort fest, das heute niemand sagen darf.',
+      'Gebt das Handy am Morgen reihum weiter. Jeder schreibt heimlich ein Wort, das heute niemand sagen soll.',
+      'Ist ein Wort doppelt, ist es sofort das verbotene Wort.',
+      'Ist keines doppelt, geht das Handy noch einmal herum. Jeder stimmt für ein fremdes Wort. Wer es geschrieben hat, steht nicht dabei. Bei Gleichstand entscheidet das Los.',
       'Zählt jeden Verstoß hier mit.',
       'Wer am Abend die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen.',
     ],
@@ -177,7 +180,7 @@ export function stepTitle(state: GameState, step: Step): string {
     case 'race':
       return 'Zwei Teams, ein Ziel';
     case 'word':
-      return step.part === 'start' ? 'Legt das verbotene Wort fest' : 'Wer hatte die meisten Verstöße?';
+      return step.part === 'start' ? 'Lost das verbotene Wort aus' : 'Wer hatte die meisten Verstöße?';
     case 'final':
       return 'Kürt den Sieger';
   }
@@ -219,7 +222,9 @@ export function stepEvents(state: GameState, step: Step, result: StepResult): { 
 
 export function undoStep(state: GameState, stepId: string): GameState {
   const { [stepId]: _removed, ...done } = state.done;
-  return { ...state, done, log: state.log.filter((x) => x.step !== stepId) };
+  // Ein neu begonnenes oder abgeschlossenes Wort braucht keine alten Zettel mehr.
+  const ballots = Object.fromEntries(Object.entries(state.ballots).filter(([day]) => stepId !== `${day}/word/start`));
+  return { ...state, done, ballots, log: state.log.filter((x) => x.step !== stepId) };
 }
 
 /** Schließt einen Schritt ab und trägt seine Punkte ein. Erneutes Abschließen ersetzt das alte Ergebnis. */
@@ -236,9 +241,9 @@ export function completeStep(state: GameState, step: Step, result: StepResult): 
 }
 
 /** Setzt das Wort; schon gezählte Verstöße bleiben beim Ändern erhalten. */
-export const setWord = (state: GameState, day: number, word: string): GameState => ({
+export const setWord = (state: GameState, day: number, word: string, origin?: WordOrigin): GameState => ({
   ...state,
-  words: { ...state.words, [day]: { word: word.trim(), counts: state.words[day]?.counts ?? Array(PLAYER_COUNT).fill(0) } },
+  words: { ...state.words, [day]: { word: word.trim(), counts: state.words[day]?.counts ?? Array(PLAYER_COUNT).fill(0), ...(origin ? { origin } : {}) } },
 });
 
 export function countViolation(state: GameState, day: number, player: number, by: number): GameState {

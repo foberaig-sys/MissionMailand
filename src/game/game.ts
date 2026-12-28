@@ -29,6 +29,12 @@ export type StepResult = {
   players?: number[];
 };
 
+/** Wie das verbotene Wort zustande kam: `count` Nennungen oder Stimmen, bei Gleichstand per Los. */
+export type WordOrigin = { by: 'double' | 'votes'; count: number; lot: boolean };
+
+/** Laufende Auslosung, je Platz: das eigene Wort und der Platz, für dessen Wort gestimmt wurde. */
+export type Ballot = { words: (string | null)[]; votes: (number | null)[] };
+
 export type Phase = 'test' | 'real';
 
 export type GameState = {
@@ -46,7 +52,9 @@ export type GameState = {
   /** Erledigte Spielschritte. */
   done: Record<string, StepResult>;
   /** Tag → verbotenes Wort und gezählte Verstöße je Platz. */
-  words: Record<number, { word: string; counts: number[] }>;
+  words: Record<number, { word: string; counts: number[]; origin?: WordOrigin }>;
+  /** Tag → laufende Auslosung. Wird gelöscht, sobald das Wort feststeht. */
+  ballots: Record<number, Ballot>;
   /** Kennungen erledigter Sidequests. */
   side: string[];
 };
@@ -61,6 +69,7 @@ export const emptyState = (): GameState => ({
   pinResets: [],
   done: {},
   words: {},
+  ballots: {},
   side: [],
 });
 
@@ -88,7 +97,7 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, log, swaps, pins, pinFails, pinResets, done, words, side } = data as Record<string, unknown>;
+  const { phase, names, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
@@ -131,7 +140,18 @@ export function parseState(raw: string | null, now: Date): GameState {
     for (const [day, entry] of Object.entries(words)) {
       if (!isIndex(Number(day), DAYS.length) || typeof entry?.word !== 'string') continue;
       const counts = state.names.map((_, i) => Math.max(0, Number(entry.counts?.[i]) || 0));
-      state.words[Number(day)] = { word: entry.word, counts };
+      const { by, count, lot } = entry.origin ?? {};
+      const known = (by === 'double' || by === 'votes') && typeof count === 'number';
+      state.words[Number(day)] = { word: entry.word, counts, ...(known ? { origin: { by, count, lot: lot === true } } : {}) };
+    }
+  }
+  if (typeof ballots === 'object' && ballots !== null) {
+    for (const [day, entry] of Object.entries(ballots)) {
+      if (!isIndex(Number(day), DAYS.length) || !Array.isArray(entry?.words) || !Array.isArray(entry.votes)) continue;
+      const written = state.names.map((_, i) => (typeof entry.words[i] === 'string' ? entry.words[i] : null));
+      // Stimmen zählen nur, wenn alle Wörter da sind.
+      const votes = state.names.map((_, i) => (!written.includes(null) && isIndex(entry.votes[i], PLAYER_COUNT) ? entry.votes[i] : null));
+      state.ballots[Number(day)] = { words: written, votes };
     }
   }
   if (Array.isArray(side)) state.side = side.filter((x) => typeof x === 'string');

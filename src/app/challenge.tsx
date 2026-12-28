@@ -1,7 +1,8 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { originText, turnOf } from '../game/ballot';
 import { DAYS } from '../game/content';
 import { isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type GameState, type StepResult } from '../game/game';
 import { CHALLENGES, challengeWhen, mostViolations, partSteps, PLAN, stepPosition, stepsOf, stepTitle, stepWhen, type Kind, type Part, type Step } from '../game/plan';
@@ -25,7 +26,10 @@ function resultText(state: GameState, step: Step, result: StepResult): string {
     case 'race':
       return names.length ? `Schneller: ${names.join(', ')}` : 'Unentschieden';
     case 'word':
-      if (step.part === 'start') return `Das Wort: „${state.words[step.day]?.word ?? '?'}“`;
+      if (step.part === 'start') {
+        const chosen = state.words[step.day];
+        return `Das Wort: „${chosen?.word ?? '?'}“${chosen?.origin ? `\n${originText(chosen.origin)}` : ''}`;
+      }
       return names.join(', ') || 'Niemand';
     case 'final':
       return `Sieg: ${names[0] ?? '?'}. Objekt: ${names[1] ?? '?'}`;
@@ -215,13 +219,13 @@ function Tally({ day }: { day: number }) {
 
 /** Die Eingabe, die der Schritt braucht. */
 function Action({ step, onDone, onDraw }: { step: Step; onDone: (result: StepResult) => void; onDraw: () => void }) {
-  const { state, setWord } = useGame();
+  const { state } = useGame();
   const { setup } = useRace();
   const theme = useTheme();
   // Am Abend sind die mit den meisten gezählten Verstößen schon ausgewählt.
   const [players, setPlayers] = useState<number[]>(() => (step.kind === 'word' && step.part === 'end' ? mostViolations(state, step.day) : []));
   const [exposed, setExposed] = useState(false);
-  const [word, setWordText] = useState(state.words[step.day]?.word ?? '');
+  const turn = turnOf(state, step.day);
 
   const toggle = (max: number) => (player: number) =>
     setPlayers((list) => (list.includes(player) ? list.filter((p) => p !== player) : max === 1 ? [player] : list.length < max ? [...list, player] : list));
@@ -283,24 +287,14 @@ function Action({ step, onDone, onDraw }: { step: Step; onDone: (result: StepRes
       if (step.part === 'end') return minus(PLAYER_COUNT);
       return (
         <>
-          <TextInput
-            accessibilityLabel="Verbotenes Wort"
-            autoCorrect={false}
-            maxLength={30}
-            onChangeText={setWordText}
-            placeholder="Welches Wort ist heute verboten?"
-            placeholderTextColor={theme.secondary}
-            returnKeyType="done"
-            style={[type.headline, styles.input, { color: theme.text, backgroundColor: theme.fill }]}
-            value={word}
-          />
+          {hint(
+            turn.round === 'write'
+              ? `Runde 1: Jeder schreibt heimlich ein Wort. ${turn.player} von ${PLAYER_COUNT} fertig.`
+              : `Runde 2: Jeder stimmt für ein fremdes Wort. ${turn.player} von ${PLAYER_COUNT} fertig.`,
+          )}
           <Button
-            label="Wort festlegen"
-            disabled={!word.trim()}
-            onPress={() => {
-              setWord(step.day, word);
-              onDone({});
-            }}
+            label={`Handy an ${playerName(state, turn.player)} geben`}
+            onPress={() => router.push({ pathname: '/word', params: { day: step.day } })}
           />
         </>
       );
@@ -361,7 +355,6 @@ const styles = StyleSheet.create({
   skip: { alignItems: 'center' },
   centerText: { textAlign: 'center' },
   result: { alignItems: 'center', gap: 4, paddingVertical: 8 },
-  input: { minHeight: 52, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 16, textAlign: 'center' },
   counter: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   count: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   countText: { minWidth: 30, textAlign: 'center' },

@@ -120,6 +120,7 @@ npm run typecheck  # TypeScript
 |---|---|
 | `src/game/content.ts` | Missionen, Reisetage, Punkte, Regeln |
 | `src/game/plan.ts` | Ablauf: welche Challenge an welchem Tag, Schritte, Anleitung |
+| `src/game/ballot.ts` | Auslosung des verbotenen Worts: schreiben, abstimmen, Los |
 | `src/game/sidequests.ts` | Fragen der Sidequests |
 | `src/race/race.ts` | Regeln, Uhr und Weg von „The Race“ (reine Funktionen) |
 | `src/race/routes.ts` | Feste Orte und Startwert der Uhr |

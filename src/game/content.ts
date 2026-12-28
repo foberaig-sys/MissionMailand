@@ -97,7 +97,7 @@ export const RULES: readonly { title: string; points?: string; text: string }[] 
   { title: 'Enttarnen', points: '+1 oder −1', text: 'Wer eine Mission aufdeckt, bekommt immer 1 Punkt, egal wie schwer sie war. Dafür muss er grob sagen, was der andere tun sollte. Jeder hat 2 Anschuldigungen pro Tag, eine falsche kostet 1 Punkt.' },
   { title: 'Mission tauschen', text: 'Einmal pro Reise. Die Ersatzmission zählt immer 1 Punkt.' },
   { title: 'Verfluchtes Objekt', points: '−1', text: 'Wer es beim Abendessen hat, verliert 1 Punkt.' },
-  { title: 'Verbotenes Wort', points: '−1', text: 'Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
+  { title: 'Verbotenes Wort', points: '−1', text: 'Jeder schreibt am Morgen heimlich ein Wort. Ein doppeltes gilt sofort, sonst stimmt ihr anonym ab. Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
   { title: 'The Race', points: '+1', text: 'Zwei Teams zu dritt fahren je drei Sehenswürdigkeiten an und nehmen dort falsche Stadtführungen auf. Danach geht es für beide zum selben Zielort. Jede Person im schnelleren Team bekommt 1 Punkt.' },
   { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten findet ihr unter „Sidequests“. Sie laufen nur zum Spaß und ändern nichts am Punktestand.' },
   { title: 'Finale am 2. Jänner', text: 'Bei Gleichstand entscheidet ein Fremder, wer sympathischer wirkt. Der Letzte nimmt das verfluchte Objekt mit nach Hause.' },

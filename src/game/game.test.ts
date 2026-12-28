@@ -98,7 +98,8 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
     pinFails: { 1: { count: 2, lockedUntil: 0 } },
     pinResets: [{ player: 2, at: 5 }],
     done: { '0/mission/draw/0': {}, '0/mission/reveal/1': { outcome: 'exposed', players: [2] }, '1/word/end': { skipped: true } },
-    words: { 1: { word: 'super', counts: [0, 1, 0, 0, 0, 2] } },
+    words: { 1: { word: 'super', counts: [0, 1, 0, 0, 0, 2], origin: { by: 'votes', count: 2, lot: true } } },
+    ballots: { 3: { words: ['a', 'b', 'c', 'd', 'e', 'f'], votes: [1, 0, null, null, null, null] } },
     side: ['who-late'],
   };
   assert.deepEqual(game.parseState(JSON.stringify(state), before), state);
@@ -113,6 +114,7 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
     pinResets: [null, { player: 9, at: 1 }],
     done: { x: null },
     words: { 9: { word: 'x' }, 1: null },
+    ballots: { 9: { words: [], votes: [] }, 1: null, 3: { words: 'x' } },
     side: [3],
   };
   assert.deepEqual(game.parseState(JSON.stringify(broken), before), game.emptyState());

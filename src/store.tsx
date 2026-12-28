@@ -2,9 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
 
+import { castVote, restartBallot, submitWord } from './game/ballot';
 import * as game from './game/game';
 import type { GameState, StepResult } from './game/game';
-import { completeStep, countViolation, setWord, undoStep, type Step } from './game/plan';
+import { completeStep, countViolation, undoStep, type Step } from './game/plan';
 
 const KEY = 'mission-mailand-1';
 
@@ -17,7 +18,9 @@ type Store = {
   removeEntry: (id: string) => void;
   completeStep: (step: Step, result: StepResult) => void;
   undoStep: (id: string) => void;
-  setWord: (day: number, word: string) => void;
+  submitWord: (day: number, player: number, word: string) => void;
+  castVote: (day: number, player: number, choice: number) => void;
+  restartBallot: (day: number) => void;
   countViolation: (day: number, player: number, by: number) => void;
   toggleQuest: (id: string) => void;
   swap: (player: number, day: number) => void;
@@ -93,7 +96,16 @@ export function GameProvider({ children }: PropsWithChildren) {
         })),
       removeEntry: (id) => update((s) => ({ ...s, log: s.log.filter((x) => x.id !== id) })),
       completeStep: (step, result) => update((s) => completeStep(s, step, result)),
-      setWord: (day, word) => update((s) => setWord(s, day, word)),
+      // Das Los außerhalb ziehen: `update` darf React mehrfach ausführen.
+      submitWord: (day, player, word) => {
+        const random = Math.random();
+        update((s) => submitWord(s, day, player, word, random));
+      },
+      castVote: (day, player, choice) => {
+        const random = Math.random();
+        update((s) => castVote(s, day, player, choice, random));
+      },
+      restartBallot: (day) => update((s) => restartBallot(s, day)),
       countViolation: (day, player, by) => update((s) => countViolation(s, day, player, by)),
       toggleQuest: (id) =>
         update((s) => ({ ...s, side: s.side.includes(id) ? s.side.filter((x) => x !== id) : [...s.side, id] })),
@@ -110,7 +122,7 @@ export function GameProvider({ children }: PropsWithChildren) {
         const now = Date.now();
         update((s) => game.forgetPin(s, player, now));
       },
-      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {}, words: {}, side: [] })),
+      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {}, words: {}, ballots: {}, side: [] })),
     };
   }, [state, saveFailed]);
 
