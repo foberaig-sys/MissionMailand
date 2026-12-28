@@ -8,11 +8,14 @@ import { deleteVideo } from './videoFile';
 
 // Frühere Läufe hatten selbst eingetragene Orte und lassen sich nicht fortsetzen.
 const OLD_KEYS = ['mission-mailand-race-run', 'mission-mailand-race-track', 'mission-mailand-race-run-2', 'mission-mailand-race-track-2'];
-const KEYS = { setup: 'mission-mailand-race-setup', run: 'mission-mailand-race-run-3', track: 'mission-mailand-race-track-3' };
+const KEYS = { setup: 'mission-mailand-race-setup', setups: 'mission-mailand-race-setups', run: 'mission-mailand-race-run-3', track: 'mission-mailand-race-track-3' };
 
 type RaceState = {
   loaded: boolean;
+  /** Teams, mit denen ein neues Rennen beginnt. */
   setup: race.RaceSetup;
+  /** Teams, Route und Zeiten je Rennen. Schlüssel ist die Kennung im roten Faden, zum Beispiel „1/race“. */
+  setups: Record<string, race.RaceSetup>;
   run: race.Run | null;
   track: race.TrackPoint[];
   /** Letzter Standort, auch wenn er für den Weg nicht zählt. */
@@ -24,6 +27,7 @@ type RaceState = {
 let state: RaceState = {
   loaded: false,
   setup: race.emptySetup(),
+  setups: {},
   run: null,
   track: [],
   last: null,
@@ -105,13 +109,28 @@ function parseTrack(raw: string | null): race.TrackPoint[] {
   }
 }
 
+function parseSetups(raw: string | null): Record<string, race.RaceSetup> {
+  try {
+    const entries = Object.entries(JSON.parse(raw ?? '{}') as Record<string, unknown>).map(([id, setup]) => [id, race.parseSetup(JSON.stringify(setup))] as const);
+    return Object.fromEntries(entries.filter((e): e is [string, race.RaceSetup] => e[1] !== null));
+  } catch {
+    return {};
+  }
+}
+
+const setSetups = (setups: RaceState['setups']) => {
+  set({ setups });
+  save(KEYS.setups, setups);
+};
+
 const ready = (async () => {
   OLD_KEYS.forEach((key) => void AsyncStorage.removeItem(key).catch(() => undefined));
   onPoints((points) => void ready.then(() => receive(points)));
-  const [setup, run, track] = await Promise.all(Object.values(KEYS).map((key) => AsyncStorage.getItem(key).catch(() => null)));
+  const [setup, setups, run, track] = await Promise.all(Object.values(KEYS).map((key) => AsyncStorage.getItem(key).catch(() => null)));
   set({
     loaded: true,
     setup: race.parseSetup(setup) ?? state.setup,
+    setups: parseSetups(setups),
     run: race.parseRun(run),
     track: parseTrack(track),
   });
@@ -119,17 +138,35 @@ const ready = (async () => {
   await resume();
 })();
 
+/** Läufe aus früheren Versionen gehören zum einzigen Rennen, das es damals gab. */
+export const raceIdOf = (run: race.Run) => run.race ?? '1/race';
+export const setupOf = ({ setups, setup }: Pick<RaceState, 'setups' | 'setup'>, id: string): race.RaceSetup => setups[id] ?? setup;
+
 export const raceActions = {
-  setSetup(setup: race.RaceSetup) {
-    set({ setup });
-    save(KEYS.setup, setup);
+  setSetup(id: string, setup: race.RaceSetup) {
+    setSetups({ ...state.setups, [id]: setup });
+    // Das nächste Rennen beginnt mit denselben Teams, aber auf der Standardroute.
+    const { course: _course, ...teams } = setup;
+    set({ setup: teams });
+    save(KEYS.setup, teams);
   },
-  async start(options: Pick<race.Run, 'phase' | 'team' | 'gps' | 'simulated'>) {
+  /** Das Rennen ist im roten Faden an einen anderen Tag gewandert. */
+  moveSetup(from: string, to: string) {
+    const { [from]: setup, ...rest } = state.setups;
+    if (setup) setSetups({ ...rest, [to]: setup });
+    if (state.run && raceIdOf(state.run) === from) setRun({ ...state.run, race: to });
+  },
+  /** Vergisst Einstellungen von Rennen, die es nicht mehr gibt. */
+  keepSetups(ids: string[]) {
+    const entries = Object.entries(state.setups).filter(([id]) => ids.includes(id));
+    if (entries.length < Object.keys(state.setups).length) setSetups(Object.fromEntries(entries));
+  },
+  async start(options: Pick<race.Run, 'phase' | 'team' | 'gps' | 'simulated'> & { race: string }) {
     if (state.run) return;
     set({ track: [], last: null });
     save(KEYS.track, null);
     removeVideo();
-    setRun(race.newRun(state.setup, options, Date.now()));
+    setRun(race.newRun(setupOf(state, options.race), options, Date.now()));
     await resume();
   },
   arrive(index: number, distance: number | null, forced: boolean) {

@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { choicesFor, originText, sameWordKey, turnOf, WORD_LENGTH } from '../game/ballot';
-import { DAYS } from '../game/content';
+import { DAYS, kindOf, slotKey, type Slot } from '../game/content';
 import { isOpen, playerName, PLAYER_COUNT } from '../game/game';
-import { partSteps } from '../game/plan';
+import { challengeTitle, partSteps } from '../game/plan';
 import { useGame } from '../store';
 import { useNow } from '../ui/clock';
 import { Button, dismiss, Footnote, Sheet, TextButton } from '../ui/components';
@@ -20,8 +20,9 @@ export default function WordScreen() {
   const { state, submitWord, castVote, restartBallot } = useGame();
   const theme = useTheme();
   const now = useNow();
-  const params = useLocalSearchParams<{ day: string }>();
+  const params = useLocalSearchParams<{ day: string; slot?: Slot }>();
   const day = Math.max(0, Math.min(DAYS.length - 1, Number(params.day) || 0));
+  const slot: Slot = params.slot && kindOf(params.slot) === 'word' ? params.slot : 'word';
   const [ready, setReady] = useState(false);
   const hide = useCallback(() => setReady(false), []);
 
@@ -39,7 +40,7 @@ export default function WordScreen() {
     </Text>
   );
 
-  if (!state.plan[day].includes('word') || !isOpen(state, day, now)) {
+  if (!state.plan[day].includes(slot) || !isOpen(state, day, now)) {
     return (
       <Sheet title="Tabu">
         <View style={styles.center}>
@@ -50,11 +51,11 @@ export default function WordScreen() {
     );
   }
 
-  const chosen = state.words[day];
-  const result = state.done[partSteps(day, 'word', 'start')[0].id];
+  const chosen = state.words[slotKey(day, slot)];
+  const result = state.done[partSteps(day, slot, 'start')[0].id];
   if (result && !result.skipped && chosen) {
     return (
-      <Sheet title={`Tabu · ${DAYS[day].label}`} footer={<Button label="Fertig" onPress={dismiss} />} close="Schließen">
+      <Sheet title={`${challengeTitle(state.plan, day, slot)} · ${DAYS[day].label}`} footer={<Button label="Fertig" onPress={dismiss} />} close="Schließen">
         <View accessible accessibilityLiveRegion="polite" style={[styles.result, { backgroundColor: theme.sun }]}>
           <Symbol name="exclamationmark.bubble.fill" size={44} color={theme.onSun} />
           <Text style={[type.headline, { color: theme.onSun }]}>Heute verboten</Text>
@@ -68,10 +69,10 @@ export default function WordScreen() {
     );
   }
 
-  const { round, player } = turnOf(state, day);
+  const { round, player } = turnOf(state, day, slot);
   const name = playerName(state, player);
   const writing = round === 'write';
-  const started = state.ballots[day] !== undefined;
+  const started = state.ballots[slotKey(day, slot)] !== undefined;
   const next = () => {
     haptic.success();
     hide();
@@ -86,15 +87,15 @@ export default function WordScreen() {
         writing ? (
           <Write
             onSubmit={(word) => {
-              submitWord(day, player, word);
+              submitWord(day, slot, player, word);
               next();
             }}
           />
         ) : (
           <Vote
-            choices={choicesFor(state, day, player)}
+            choices={choicesFor(state, day, player, slot)}
             onSubmit={(choice) => {
-              castVote(day, player, choice);
+              castVote(day, slot, player, choice);
               next();
             }}
           />
@@ -115,7 +116,7 @@ export default function WordScreen() {
             <TextButton
               label="Neu beginnen"
               onPress={() =>
-                confirm('Auslosung neu beginnen?', 'Alle Wörter und Stimmen werden gelöscht.', 'Neu beginnen', () => restartBallot(day))
+                confirm('Auslosung neu beginnen?', 'Alle Wörter und Stimmen werden gelöscht.', 'Neu beginnen', () => restartBallot(day, slot))
               }
             />
           )}

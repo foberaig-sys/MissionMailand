@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
-import { Children, Fragment, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Children, Fragment, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PLAYER_COUNT, playerName } from '../game/game';
@@ -59,7 +59,7 @@ export function Page({ title, children }: PropsWithChildren<{ title?: string }>)
 }
 
 /** Blatt von unten: Titel, „Fertig“ und fester Fuß für die Hauptaktion. */
-export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, children }: PropsWithChildren<{
+export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, scroller, children }: PropsWithChildren<{
   title: string;
   close?: string;
   footer?: ReactNode;
@@ -67,6 +67,8 @@ export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, chil
   fullScreen?: boolean;
   /** Füllt den sichtbaren Bereich ganz aus; der übrige Inhalt beginnt erst darunter. `showMore` blättert dorthin. */
   first?: (showMore: () => void) => ReactNode;
+  /** Zugriff auf den rollenden Bereich, etwa zum Mitrollen beim Ziehen. */
+  scroller?: Pick<ScrollViewProps, 'scrollEnabled' | 'onScroll' | 'onLayout'> & { ref: Ref<ComponentRef<typeof ScrollView>> };
 }>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -82,10 +84,15 @@ export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, chil
         <TextButton label={close} onPress={dismiss} />
       </View>
       <ScrollView
-        ref={scroll}
+        {...scroller}
+        ref={scroller?.ref ?? scroll}
+        scrollEventThrottle={16}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        onLayout={(e) => setVisible(e.nativeEvent.layout.height)}
+        onLayout={(e) => {
+          setVisible(e.nativeEvent.layout.height);
+          scroller?.onLayout?.(e);
+        }}
         contentContainerStyle={[styles.page, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>
         {first && (
           <View style={{ minHeight: visible - 8 - Math.max(insets.bottom, 16) }} onLayout={(e) => setFirstHeight(e.nativeEvent.layout.height)}>

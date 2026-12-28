@@ -40,8 +40,8 @@ export default function GuideScreen() {
           </Text>
           <ChallengeLine
             day={i}
-            current={guide.status === 'step' && guide.step.day === i ? guide.step.kind : undefined}
-            onPress={(kind) => router.push({ pathname: '/challenge', params: { day: i, kind } })}
+            current={guide.status === 'step' && guide.step.day === i ? guide.step.slot : undefined}
+            onPress={(slot) => router.push({ pathname: '/challenge', params: { day: i, kind: slot } })}
           />
         </View>
       ))}

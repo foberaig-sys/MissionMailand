@@ -41,7 +41,7 @@ export default function SettingsScreen() {
           </Pressable>
         ))}
       </View>
-      <Footnote>Tippt auf einen Avatar, um den Namen zu ändern oder den Fortschritt zu sehen.</Footnote>
+      <Footnote>Tippt auf einen Avatar, um Name und Farbe zu ändern oder den Fortschritt zu sehen.</Footnote>
 
       <SectionTitle>Ansicht</SectionTitle>
       <Segments
@@ -75,7 +75,7 @@ export default function SettingsScreen() {
           onPress={() =>
             confirm(
               'Spiel zurücksetzen?',
-              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen, PINs und roter Faden bleiben.',
+              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen, Farben, PINs und roter Faden bleiben.',
               'Zurücksetzen',
               reset,
             )

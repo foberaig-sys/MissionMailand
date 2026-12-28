@@ -2,9 +2,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 
-import { DAYS } from '../game/content';
+import { DAYS, kindOf, slotKey, type Slot } from '../game/content';
 import { isOpen, missionFor, playerName, PLAYER_COUNT, pointsLabel } from '../game/game';
-import { partSteps } from '../game/plan';
+import { challengeTitle, partSteps } from '../game/plan';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
 import { useNow } from '../ui/clock';
@@ -24,8 +24,9 @@ export default function MissionScreen() {
   const { state, swap, setPin, completeStep } = useGame();
   const theme = useTheme();
   const now = useNow();
-  const params = useLocalSearchParams<{ day: string; player: string }>();
+  const params = useLocalSearchParams<{ day: string; player: string; slot?: Slot }>();
   const day = index(params.day, DAYS.length);
+  const slot: Slot = state.plan[day].find((s) => s === params.slot && kindOf(s) === 'mission') ?? 'mission';
   const player = index(params.player, PLAYER_COUNT);
   const name = playerName(state, player);
   const [open, setOpen] = useState(false);
@@ -64,10 +65,10 @@ export default function MissionScreen() {
     );
   }
 
-  const mission = missionFor(state, player, day);
+  const mission = missionFor(state, player, day, slot);
   return (
     <Sheet
-      title={`Geheimmission · ${DAYS[day].label}`}
+      title={`${challengeTitle(state.plan, day, slot)} · ${DAYS[day].label}`}
       footer={
         open ? (
           <>
@@ -78,7 +79,7 @@ export default function MissionScreen() {
                 kind="secondary"
                 onPress={() =>
                   confirm('Mission tauschen?', 'Das geht nur einmal pro Reise. Die Ersatzmission zählt 1 Punkt.', 'Tauschen', () =>
-                    swap(player, day),
+                    swap(player, slotKey(day, slot)),
                   )
                 }
               />
@@ -115,7 +116,7 @@ export default function MissionScreen() {
           onCancel={() => setAskPin(false)}
           onUnlock={(newPin) => {
             if (newPin) setPin(player, newPin);
-            const step = partSteps(day, 'mission', 'draw')[player];
+            const step = partSteps(day, slot, 'draw')[player];
             if (!state.done[step.id] || state.done[step.id].skipped) completeStep(step, {});
             haptic.open();
             setAskPin(false);

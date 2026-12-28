@@ -2,12 +2,12 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { originText, turnOf } from '../game/ballot';
-import { DAYS } from '../game/content';
-import { isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type GameState, type StepResult } from '../game/game';
-import { CHALLENGES, challengeWhen, challengeProgress, challengeSkipped, mostViolations, partSteps, stepPosition, stepsOf, stepTitle, stepWhen, type Kind, type Part, type Step } from '../game/plan';
+import { originText, playerOf, turnOf } from '../game/ballot';
+import { DAYS, kindOf, slotKey, type Slot } from '../game/content';
+import { colorOf, isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type GameState, type StepResult } from '../game/game';
+import { CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, mostViolations, partSteps, slotWhen, stepPosition, stepsOf, stepTitle, stepWhen, type Part, type Step } from '../game/plan';
 import { teamName } from '../race/race';
-import { useRace } from '../race/store';
+import { setupOf, useRace } from '../race/store';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
 import { confirm } from '../ui/confirm';
@@ -28,7 +28,7 @@ function resultText(state: GameState, step: Step, result: StepResult): string {
       return names.length ? `Schneller: ${names.join(', ')}` : 'Unentschieden';
     case 'word':
       if (step.part === 'start') {
-        const chosen = state.words[step.day];
+        const chosen = state.words[slotKey(step.day, step.slot)];
         return `Das Wort: „${chosen?.word ?? '?'}“${chosen?.origin ? `\n${originText(chosen.origin)}` : ''}`;
       }
       return names.join(', ') || 'Niemand';
@@ -44,23 +44,28 @@ export default function ChallengeScreen() {
   const { state, completeStep, undoStep, skipChallenge, resumeChallenge } = useGame();
   const theme = useTheme();
   const now = useNow();
-  const params = useLocalSearchParams<{ day: string; kind: Kind; step?: string }>();
+  const params = useLocalSearchParams<{ day: string; /** Platz im Tag, zum Beispiel „race“ oder „race~2“. */ kind: Slot; step?: string }>();
   const day = Math.max(0, Math.min(DAYS.length - 1, Number(params.day) || 0));
-  const kind: Kind = params.kind in CHALLENGES ? params.kind : 'mission';
-  const planned = state.plan[day].includes(kind);
+  const slot: Slot = kindOf(params.kind ?? '') in CHALLENGES ? params.kind : 'mission';
+  const kind = kindOf(slot);
+  const planned = state.plan[day].includes(slot);
+  const title = planned ? challengeTitle(state.plan, day, slot) : CHALLENGES[kind].title;
+  const openRace = () => router.push({ pathname: '/race', params: { race: `${day}/${slot}` } });
   const info = CHALLENGES[kind];
-  const steps = stepsOf(day, kind);
+  const steps = stepsOf(day, slot);
   const [chosen, setChosen] = useState<string | undefined>(params.step);
 
   const active = steps.find((s) => s.id === chosen) ?? steps.find((s) => !state.done[s.id]) ?? steps[0];
   const result = state.done[active.id];
+  const player = result && !result.skipped ? active.player : playerOf(state, active);
+  const turn = player === undefined ? { color: theme.sun, on: theme.onSun } : colorOf(state, player);
   const open = planned && isOpen(state, day, now);
-  const skipped = challengeSkipped(state, day, kind);
+  const skipped = challengeSkipped(state, day, slot);
 
   // Haben alle gezogen, schließt sich die Seite. Aufgelöst wird erst am Abend.
   const focused = useIsFocused();
   const drawing = useRef(false);
-  const allDrawn = kind === 'mission' && partSteps(day, kind, 'draw').every((s) => state.done[s.id]);
+  const allDrawn = kind === 'mission' && partSteps(day, slot, 'draw').every((s) => state.done[s.id]);
   useEffect(() => {
     if (!focused || !drawing.current) return;
     drawing.current = false;
@@ -70,18 +75,18 @@ export default function ChallengeScreen() {
   const finish = (outcome: StepResult) => {
     completeStep(active, outcome);
     haptic.success();
-    const next = partSteps(day, kind, active.part).find((s) => s.id !== active.id && !state.done[s.id]);
+    const next = partSteps(day, slot, active.part).find((s) => s.id !== active.id && !state.done[s.id]);
     if (next) setChosen(next.id);
     else dismiss();
   };
 
   const skipAll = () =>
     confirm(
-      `${info.title} überspringen?`,
+      `${title} überspringen?`,
       'Seid ihr euch alle einig? Für alles, was noch offen ist, gibt es keine Punkte. Ihr könnt es später zurücknehmen.',
       'Gemeinsam überspringen',
       () => {
-        skipChallenge(day, kind);
+        skipChallenge(day, slot);
         dismiss();
       },
     );
@@ -89,7 +94,7 @@ export default function ChallengeScreen() {
   /** Unten in der Karte: gemeinsam überspringen und der Weg zur Anleitung, die erst unter dem Bildschirmrand beginnt. */
   const foot = (showMore?: () => void) => (
     <View style={styles.foot}>
-      {!challengeProgress(state, day, kind).complete && <Button label="Challenge gemeinsam überspringen" kind="secondary" onPress={skipAll} />}
+      {!challengeProgress(state, day, slot).complete && <Button label="Challenge gemeinsam überspringen" kind="secondary" onPress={skipAll} />}
       <Pressable accessibilityRole="button" accessibilityLabel="Anleitung ansehen" onPress={showMore} style={({ pressed }) => [styles.more, pressed && { opacity: 0.5 }]}>
         <Text style={[type.subhead, { color: theme.secondary }]}>So geht’s</Text>
         <Symbol name="chevron.down" size={13} color={theme.secondary} />
@@ -102,34 +107,34 @@ export default function ChallengeScreen() {
       <View style={styles.head}>
         <Symbol name={info.symbol} size={30} color={theme.thread} />
         <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
-          {info.title}
+          {title}
         </Text>
         <Text style={[type.subhead, { color: theme.secondary }]}>
-          {challengeWhen(kind)} · {info.points}
+          {planned ? `${slotWhen(state.plan, day, slot)} · ` : ''}{info.points}
         </Text>
       </View>
 
       {open && !skipped && kind === 'race' && (
-        <Button label="The Race öffnen" style={{ marginTop: 18 }} onPress={() => router.push('/race')} />
+        <Button label="The Race öffnen" style={{ marginTop: 18 }} onPress={openRace} />
       )}
-      {open && kind === 'word' && <Tally day={day} />}
+      {open && kind === 'word' && <Tally id={slotKey(day, slot)} />}
       {open && skipped ? (
         <Card style={styles.fill}>
           <View style={styles.body}>
             <View style={styles.action}>
               <Text style={[type.headline, styles.centerText, { color: theme.text }]}>Ihr habt diese Challenge übersprungen.</Text>
-              <Button label="Doch spielen" kind="secondary" onPress={() => resumeChallenge(day, kind)} />
+              <Button label="Doch spielen" kind="secondary" onPress={() => resumeChallenge(day, slot)} />
             </View>
             {foot(showMore)}
           </View>
         </Card>
       ) : open ? (
         <Card style={styles.fill}>
-          <View accessible style={[styles.active, { backgroundColor: theme.sun }]}>
-            {active.player !== undefined && <Avatar player={active.player} size={48} />}
+          <View accessible style={[styles.active, { backgroundColor: turn.color }]}>
+            {player !== undefined && <Avatar player={player} size={52} ring />}
             <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[type.footnote, { color: theme.onSun }]}>{stepPosition(state.plan, active)}</Text>
-              <Text style={[type.headline, { color: theme.onSun }]}>{stepTitle(state, active)}</Text>
+              <Text style={[type.footnote, { color: turn.on }]}>{stepPosition(state.plan, active)}</Text>
+              <Text style={[type.headline, { color: turn.on }]}>{stepTitle(state, active)}</Text>
             </View>
           </View>
           <View style={styles.body}>
@@ -137,7 +142,7 @@ export default function ChallengeScreen() {
               <View style={styles.action}>
                 <Text style={[type.headline, styles.centerText, { color: theme.text }]}>{resultText(state, active, result)}</Text>
                 {active.part === 'draw' ? (
-                  <Button label="Mission noch einmal ansehen" kind="secondary" onPress={() => router.push({ pathname: '/mission', params: { day, player: active.player } })} />
+                  <Button label="Mission noch einmal ansehen" kind="secondary" onPress={() => router.push({ pathname: '/mission', params: { day, slot, player: active.player } })} />
                 ) : (
                   <Button label="Rückgängig machen" kind="secondary" onPress={() => undoStep(active.id)} />
                 )}
@@ -164,7 +169,7 @@ export default function ChallengeScreen() {
           <Footnote>
             {planned ? `Diese Challenge öffnet am ${DAYS[day].label} um Mitternacht.` : `Diese Challenge steht am ${DAYS[day].label} nicht im roten Faden.`}
           </Footnote>
-          {kind === 'race' && <Button label="The Race ausprobieren" kind="secondary" style={{ marginTop: 14 }} onPress={() => router.push('/race')} />}
+          {kind === 'race' && <Button label="The Race ausprobieren" kind="secondary" style={{ marginTop: 14 }} onPress={openRace} />}
         </>
       )}
     </>
@@ -180,19 +185,19 @@ export default function ChallengeScreen() {
       </Card>
 
       {kind === 'mission' &&
-        (['draw', 'reveal'] as const).map((part) => <Order key={part} day={day} part={part} active={open ? active.id : undefined} onChoose={setChosen} />)}
+        (['draw', 'reveal'] as const).map((part) => <Order key={part} day={day} slot={slot} part={part} active={open ? active.id : undefined} onChoose={setChosen} />)}
     </Sheet>
   );
 }
 
 /** Wer beim Ziehen oder Auflösen schon dran war. */
-function Order({ day, part, active, onChoose }: { day: number; part: Part; active?: string; onChoose: (id: string) => void }) {
+function Order({ day, slot, part, active, onChoose }: { day: number; slot: Slot; part: Part; active?: string; onChoose: (id: string) => void }) {
   const { state } = useGame();
   const theme = useTheme();
-  const steps = partSteps(day, 'mission', part);
+  const steps = partSteps(day, slot, part);
   return (
     <>
-      <SectionTitle detail={`${stepWhen(steps[0])} · ${steps.filter((s) => state.done[s.id]).length} von ${steps.length}`}>
+      <SectionTitle detail={`${stepWhen(state.plan, steps[0])} · ${steps.filter((s) => state.done[s.id]).length} von ${steps.length}`}>
         {part === 'draw' ? 'Ziehen' : 'Auflösen'}
       </SectionTitle>
       <Card inset={64}>
@@ -216,13 +221,13 @@ function Order({ day, part, active, onChoose }: { day: number; part: Part; activ
 }
 
 /** Strichliste fürs Tabuwort. Lässt sich jederzeit nebenbei führen. */
-function Tally({ day }: { day: number }) {
+function Tally({ id }: { id: string }) {
   const { state, countViolation } = useGame();
   const theme = useTheme();
-  const entry = state.words[day];
+  const entry = state.words[id];
   if (!entry) return null;
   const change = (player: number, by: number) => {
-    countViolation(day, player, by);
+    countViolation(id, player, by);
     haptic.select();
   };
   const round = (player: number, by: number) => (
@@ -266,12 +271,12 @@ function Tally({ day }: { day: number }) {
 /** Die Eingabe, die der Schritt braucht. */
 function Action({ step, onDone, onDraw }: { step: Step; onDone: (result: StepResult) => void; onDraw: () => void }) {
   const { state } = useGame();
-  const { setup } = useRace();
+  const setup = setupOf(useRace(), `${step.day}/${step.slot}`);
   const theme = useTheme();
   // Am Abend sind die mit den meisten gezählten Verstößen schon ausgewählt.
-  const [players, setPlayers] = useState<number[]>(() => (step.kind === 'word' && step.part === 'end' ? mostViolations(state, step.day) : []));
+  const [players, setPlayers] = useState<number[]>(() => (step.kind === 'word' && step.part === 'end' ? mostViolations(state, slotKey(step.day, step.slot)) : []));
   const [exposed, setExposed] = useState(false);
-  const turn = turnOf(state, step.day);
+  const turn = turnOf(state, step.day, step.slot);
 
   const toggle = (max: number) => (player: number) =>
     setPlayers((list) => (list.includes(player) ? list.filter((p) => p !== player) : max === 1 ? [player] : list.length < max ? [...list, player] : list));
@@ -290,7 +295,7 @@ function Action({ step, onDone, onDraw }: { step: Step; onDone: (result: StepRes
           <Button
             label={`Handy an ${playerName(state, step.player!)} geben`}
             onPress={() => {
-              router.push({ pathname: '/mission', params: { day: step.day, player: step.player } });
+              router.push({ pathname: '/mission', params: { day: step.day, slot: step.slot, player: step.player } });
               // Nach dem Zurückkommen ist von selbst die nächste Person dran.
               onDraw();
             }}
@@ -340,7 +345,7 @@ function Action({ step, onDone, onDraw }: { step: Step; onDone: (result: StepRes
           )}
           <Button
             label={`Handy an ${playerName(state, turn.player)} geben`}
-            onPress={() => router.push({ pathname: '/word', params: { day: step.day } })}
+            onPress={() => router.push({ pathname: '/word', params: { day: step.day, slot: step.slot } })}
           />
         </>
       );

@@ -1,8 +1,8 @@
 // Der rote Faden: eine Tramlinie durch die Reise. Tage und Challenges sind ihre Haltestellen.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DAYS } from '../game/content';
-import { allChallenges, challengeNumber, CHALLENGES, challengeProgress, challengeSkipped, challengeWhen, type Kind } from '../game/plan';
+import { DAYS, kindOf } from '../game/content';
+import { allChallenges, challengeNumber, CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, slotWhen, type Slot } from '../game/plan';
 import { useGame } from '../store';
 import { Symbol } from './Symbol';
 import { type, useTheme } from './theme';
@@ -10,15 +10,15 @@ import { type, useTheme } from './theme';
 export type StopState = 'done' | 'skipped' | 'now' | 'open';
 
 /** Haltestelle mit der Nummer der Challenge. */
-export function Stop({ state, size = 26, number }: { state: StopState; size?: number; number: number }) {
+export function Stop({ state, size = 26, number, turn }: { state: StopState; size?: number; number: number; /** Farbe dessen, der gerade dran ist. */ turn?: { color: string; on: string } }) {
   const theme = useTheme();
   const look = {
     done: { backgroundColor: theme.thread, borderColor: theme.thread },
     skipped: { backgroundColor: theme.secondary, borderColor: theme.secondary },
-    now: { backgroundColor: theme.sun, borderColor: theme.thread },
+    now: { backgroundColor: turn?.color ?? theme.sun, borderColor: theme.thread },
     open: { backgroundColor: theme.card, borderColor: theme.track },
   }[state];
-  const color = { done: theme.card, skipped: theme.card, now: theme.onSun, open: theme.secondary }[state];
+  const color = { done: theme.card, skipped: theme.card, now: turn?.on ?? theme.onSun, open: theme.secondary }[state];
   return (
     <View style={[styles.stop, { width: size, height: size, borderRadius: size / 2 }, look]}>
       <Text allowFontScaling={false} style={{ color, fontSize: size * 0.44, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
@@ -29,30 +29,31 @@ export function Stop({ state, size = 26, number }: { state: StopState; size?: nu
 }
 
 /** Challenges eines Tages untereinander. */
-export function ChallengeLine({ day, current, onPress }: { day: number; current?: Kind; onPress: (kind: Kind) => void }) {
+export function ChallengeLine({ day, current, onPress }: { day: number; current?: Slot; onPress: (slot: Slot) => void }) {
   const { state } = useGame();
   const theme = useTheme();
-  const kinds = state.plan[day];
-  const reached = (i: number) => i >= 0 && challengeProgress(state, day, kinds[i]).complete;
+  const slots = state.plan[day];
+  const reached = (i: number) => i >= 0 && challengeProgress(state, day, slots[i]).complete;
 
   return (
     <View style={[styles.line, { backgroundColor: theme.card }]}>
-      {kinds.length === 0 && <Text style={[type.body, styles.empty, { color: theme.secondary }]}>Frei</Text>}
-      {kinds.map((kind, i) => {
-        const info = CHALLENGES[kind];
-        const number = challengeNumber(state.plan, day, kind);
-        const { done, total, complete } = challengeProgress(state, day, kind);
-        const skipped = challengeSkipped(state, day, kind);
-        const isNow = kind === current;
+      {slots.length === 0 && <Text style={[type.body, styles.empty, { color: theme.secondary }]}>Frei</Text>}
+      {slots.map((slot, i) => {
+        const info = CHALLENGES[kindOf(slot)];
+        const title = challengeTitle(state.plan, day, slot);
+        const number = challengeNumber(state.plan, day, slot);
+        const { done, total, complete } = challengeProgress(state, day, slot);
+        const skipped = challengeSkipped(state, day, slot);
+        const isNow = slot === current;
         const before = i === 0 ? day > 0 : true;
-        const after = i === kinds.length - 1 ? day < DAYS.length - 1 : true;
+        const after = i === slots.length - 1 ? day < DAYS.length - 1 : true;
         const status = skipped ? 'Übersprungen' : complete ? 'Erledigt' : isNow ? 'Jetzt' : done > 0 ? (info.background ? 'Läuft' : `${done} von ${total}`) : '';
         return (
           <Pressable
-            key={kind}
+            key={slot}
             accessibilityRole="button"
-            accessibilityLabel={`Challenge ${number} von ${allChallenges(state.plan).length}: ${info.title}, ${challengeWhen(kind)}, Punkte ${info.points}${status ? `, ${status}` : ''}`}
-            onPress={() => onPress(kind)}
+            accessibilityLabel={`Challenge ${number} von ${allChallenges(state.plan).length}: ${title}, ${slotWhen(state.plan, day, slot)}, Punkte ${info.points}${status ? `, ${status}` : ''}`}
+            onPress={() => onPress(slot)}
             style={({ pressed }) => [styles.challenge, pressed && { backgroundColor: theme.fill }]}>
             <View style={styles.gutter}>
               <View style={[styles.segmentTop, before && { backgroundColor: complete || isNow || reached(i - 1) ? theme.thread : theme.track }]} />
@@ -60,9 +61,9 @@ export function ChallengeLine({ day, current, onPress }: { day: number; current?
               <Stop state={skipped ? 'skipped' : complete ? 'done' : isNow ? 'now' : 'open'} size={36} number={number} />
             </View>
             <View style={styles.challengeText}>
-              <Text style={[type.headline, { color: theme.text }]}>{info.title}</Text>
+              <Text style={[type.headline, { color: theme.text }]}>{title}</Text>
               <Text style={[type.footnote, { color: theme.secondary }]}>
-                {challengeWhen(kind)} · {info.points}
+                {slotWhen(state.plan, day, slot)} · {info.points}
               </Text>
             </View>
             {status !== '' && (

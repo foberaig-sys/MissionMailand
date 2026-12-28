@@ -1,10 +1,14 @@
 // Spiellogik ohne React, damit sie sich einzeln testen lässt.
 import {
   CATEGORIES,
+  COLORS,
   DAYS,
+  DEFAULT_COLORS,
   DEFAULT_PLAN,
   EVENTS,
+  EXTRA_MISSIONS,
   GAME_START,
+  kindOf,
   KINDS,
   LAST_DAY_MISSIONS,
   MISSIONS,
@@ -13,9 +17,11 @@ import {
   TEST_MISSIONS,
   TEST_REPLACEMENT,
   type CategoryId,
-  type Kind,
+  slotKey,
   type Plan,
+  type PlayerColor,
   type ScoreEvent,
+  type Slot,
 } from './content';
 
 export const PLAYER_COUNT = 6;
@@ -51,14 +57,16 @@ export type GameState = {
   /** Vor der Reise Testmissionen, ab GAME_START das echte Spiel. Wechselt nur in diese Richtung. */
   phase: Phase;
   names: string[];
+  /** Farbe je Platz, keine doppelt. */
+  colors: string[];
   /** Der rote Faden: Challenges je Tag. Übersteht Zurücksetzen und den Wechsel ins echte Spiel. */
   plan: Plan;
   /** Sprache der Straßenumfragen. */
   language: Language;
   appearance: Appearance;
   log: LogEntry[];
-  /** Platz → Tag, an dem getauscht wurde. */
-  swaps: Record<number, number>;
+  /** Platz → Mission, die getauscht wurde (`slotKey`). */
+  swaps: Record<number, string>;
   /** Platz → PIN, die beim ersten Öffnen festgelegt wurde. */
   pins: Record<number, string>;
   pinFails: Record<number, { count: number; lockedUntil: number }>;
@@ -66,10 +74,10 @@ export type GameState = {
   pinResets: { player: number; at: number }[];
   /** Erledigte Spielschritte. */
   done: Record<string, StepResult>;
-  /** Tag → Tabuwort und gezählte Verstöße je Platz. */
-  words: Record<number, { word: string; counts: number[]; origin?: WordOrigin }>;
-  /** Tag → laufende Auslosung. Wird gelöscht, sobald das Wort feststeht. */
-  ballots: Record<number, Ballot>;
+  /** `slotKey` → Tabuwort und gezählte Verstöße je Platz. */
+  words: Record<string, { word: string; counts: number[]; origin?: WordOrigin }>;
+  /** `slotKey` → laufende Auslosung. Wird gelöscht, sobald das Wort feststeht. */
+  ballots: Record<string, Ballot>;
   /** Kennungen erledigter Sidequests. */
   side: string[];
 };
@@ -77,6 +85,7 @@ export type GameState = {
 export const emptyState = (): GameState => ({
   phase: 'test',
   names: Array(PLAYER_COUNT).fill(''),
+  colors: [...DEFAULT_COLORS],
   plan: DEFAULT_PLAN,
   language: 'it',
   appearance: 'auto',
@@ -91,8 +100,8 @@ export const emptyState = (): GameState => ({
   side: [],
 });
 
-/** Startet das echte Spiel: Namen, roter Faden, Sprache und Ansicht bleiben aus dem Test erhalten. */
-export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, plan: state.plan, language: state.language, appearance: state.appearance });
+/** Startet das echte Spiel: Namen, Farben, roter Faden, Sprache und Ansicht bleiben aus dem Test erhalten. */
+export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, colors: state.colors, plan: state.plan, language: state.language, appearance: state.appearance });
 
 export const gameHasStarted = (now: Date) => now >= GAME_START;
 
@@ -104,13 +113,19 @@ export function getEvent(id: string): ScoreEvent {
   return event;
 }
 
+const SLOT = new RegExp(`^(${KINDS.join('|')})(~[1-9]\\d?)?$`);
+/** Früherer Standard. Derselbe Ablauf steht heute in anderer Reihenfolge im Plan. */
+const OLD_DEFAULT = '[["mission","object"],["mission","race","word"],["mission","object"],["mission","word","final"]]';
+
 /** Prüft einen gespeicherten roten Faden. Doppeltes und Unbekanntes fällt weg; fehlt er ganz, gilt der Standard. */
 export function parsePlan(raw: unknown): Plan {
-  if (!Array.isArray(raw) || raw.length !== DAYS.length || !raw.every(Array.isArray)) return DEFAULT_PLAN;
-  const used = new Set<Kind>();
+  if (!Array.isArray(raw) || raw.length !== DAYS.length || !raw.every(Array.isArray) || JSON.stringify(raw) === OLD_DEFAULT) return DEFAULT_PLAN;
+  const used = new Set<string>();
   return raw.map((day: unknown[]) =>
-    (day as Kind[]).filter((kind, i) => {
-      if (!KINDS.includes(kind) || day.indexOf(kind) !== i || (ONCE.includes(kind) && used.has(kind))) return false;
+    (day as Slot[]).filter((slot, i) => {
+      if (typeof slot !== 'string' || !SLOT.test(slot) || day.indexOf(slot) !== i) return false;
+      const kind = kindOf(slot);
+      if (ONCE.includes(kind) && used.has(kind)) return false;
       used.add(kind);
       return true;
     }),
@@ -128,13 +143,14 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, plan, language, appearance, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
+  const { phase, names, colors, plan, language, appearance, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
     typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < count;
 
   if (Array.isArray(names)) state.names = state.names.map((_, i) => (typeof names[i] === 'string' ? names[i] : ''));
+  state.colors = parseColors(colors);
   state.plan = parsePlan(plan);
   if (language === 'en') state.language = language;
   if (appearance === 'light' || appearance === 'dark') state.appearance = appearance;
@@ -152,7 +168,7 @@ export function parseState(raw: string | null, now: Date): GameState {
   }
   if (typeof swaps === 'object' && swaps !== null) {
     for (const [player, day] of Object.entries(swaps)) {
-      if (isIndex(Number(player), PLAYER_COUNT) && isIndex(day, DAYS.length)) state.swaps[Number(player)] = day;
+      if (isIndex(Number(player), PLAYER_COUNT) && isSlotKey(String(day))) state.swaps[Number(player)] = String(day);
     }
   }
   if (typeof pins === 'object' && pins !== null) {
@@ -172,20 +188,20 @@ export function parseState(raw: string | null, now: Date): GameState {
   }
   if (typeof words === 'object' && words !== null) {
     for (const [day, entry] of Object.entries(words)) {
-      if (!isIndex(Number(day), DAYS.length) || typeof entry?.word !== 'string') continue;
+      if (!isSlotKey(day) || typeof entry?.word !== 'string') continue;
       const counts = state.names.map((_, i) => Math.max(0, Number(entry.counts?.[i]) || 0));
       const { by, count, lot } = entry.origin ?? {};
       const known = (by === 'double' || by === 'votes') && typeof count === 'number';
-      state.words[Number(day)] = { word: entry.word, counts, ...(known ? { origin: { by, count, lot: lot === true } } : {}) };
+      state.words[day] = { word: entry.word, counts, ...(known ? { origin: { by, count, lot: lot === true } } : {}) };
     }
   }
   if (typeof ballots === 'object' && ballots !== null) {
     for (const [day, entry] of Object.entries(ballots)) {
-      if (!isIndex(Number(day), DAYS.length) || !Array.isArray(entry?.words) || !Array.isArray(entry.votes)) continue;
+      if (!isSlotKey(day) || !Array.isArray(entry?.words) || !Array.isArray(entry.votes)) continue;
       const written = state.names.map((_, i) => (typeof entry.words[i] === 'string' ? entry.words[i] : null));
       // Stimmen zählen nur, wenn alle Wörter da sind.
       const votes = state.names.map((_, i) => (!written.includes(null) && isIndex(entry.votes[i], PLAYER_COUNT) ? entry.votes[i] : null));
-      state.ballots[Number(day)] = { words: written, votes };
+      state.ballots[day] = { words: written, votes };
     }
   }
   if (Array.isArray(side)) state.side = side.filter((x) => typeof x === 'string');
@@ -202,6 +218,19 @@ export function parseState(raw: string | null, now: Date): GameState {
   }
   return state;
 }
+
+/** Schlüssel wie „1“ oder „1~2“. */
+const isSlotKey = (key: string) => /^\d(~[1-9]\d?)?$/.test(key) && Number(key[0]) < DAYS.length;
+
+/** Gespeicherte Farben. Fehlt eine, ist unbekannt oder doppelt, gelten die Standardfarben. */
+export function parseColors(raw: unknown): string[] {
+  const valid = Array.isArray(raw) && raw.length === PLAYER_COUNT && new Set(raw).size === PLAYER_COUNT && raw.every((id) => COLORS.some((c) => c.id === id));
+  return valid ? [...raw] : [...DEFAULT_COLORS];
+}
+export const colorOf = (state: GameState, player: number): PlayerColor => COLORS.find((c) => c.id === state.colors[player])!;
+/** Wählt eine Farbe. Hat sie schon jemand anderes, ändert sich nichts. */
+export const setColor = (state: GameState, player: number, id: string): GameState =>
+  state.colors.includes(id) || !COLORS.some((c) => c.id === id) ? state : { ...state, colors: state.colors.map((c, i) => (i === player ? id : c)) };
 
 export const playerName = (state: GameState, player: number) =>
   state.names[player]?.trim() || `Person ${player + 1}`;
@@ -244,10 +273,16 @@ export const currentDay = (now: Date) => DAYS.reduce((found, _, i) => (dayReache
 export type Mission = { text: string; points: number; swapped: boolean };
 
 /** Über die ersten drei Tage je eine leichte, mittlere und schwere Mission, am letzten Tag noch eine leichte. */
-export function missionFor(state: GameState, player: number, day: number): Mission {
+export function missionFor(state: GameState, player: number, day: number, slot: Slot = 'mission'): Mission {
   const test = state.phase === 'test';
-  if (state.swaps[player] === day) {
+  if (state.swaps[player] === slotKey(day, slot)) {
     return { text: test ? TEST_REPLACEMENT : REPLACEMENTS[player], points: 1, swapped: true };
+  }
+  const round = Number(slot.split('~')[1] ?? 1);
+  if (round > 1) {
+    // Weitere Runden am selben Tag: zuerst je Tag sechs neue, ab der dritten Runde um je einen Platz verschoben.
+    const text = EXTRA_MISSIONS[(day * PLAYER_COUNT + ((player + round - 2) % PLAYER_COUNT)) % EXTRA_MISSIONS.length];
+    return { text: test ? TEST_MISSIONS[0] : text, points: 1, swapped: false };
   }
   if (day === DAYS.length - 1) {
     return { text: test ? TEST_MISSIONS[0] : LAST_DAY_MISSIONS[player], points: 1, swapped: false };

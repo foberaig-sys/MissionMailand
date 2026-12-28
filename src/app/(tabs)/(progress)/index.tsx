@@ -3,8 +3,10 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { DAYS } from '../../../game/content';
-import { allChallenges, CHALLENGES, challengeProgress, challengeSkipped, isDefaultPlan, nextStep, type Kind, type Plan } from '../../../game/plan';
+import { playerOf } from '../../../game/ballot';
+import { DAYS, kindOf } from '../../../game/content';
+import { colorOf } from '../../../game/game';
+import { allChallenges, CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, isDefaultPlan, nextStep, type Plan, type Slot } from '../../../game/plan';
 import { useGame } from '../../../store';
 import { useNow } from '../../../ui/clock';
 import { Footnote, Page, TextButton } from '../../../ui/components';
@@ -22,28 +24,29 @@ const EMPTY = 40;
 
 /** Oberkante jedes Tages und Mittelpunkt jeder Challenge. Ein leerer Tag ist nur eine Zeile hoch. */
 function layout(plan: Plan) {
-  const height = (kinds: readonly Kind[]) => HEAD + (kinds.length * ROW || EMPTY);
-  const bands = plan.map((kinds, day) => ({
+  const height = (slots: readonly Slot[]) => HEAD + (slots.length * ROW || EMPTY);
+  const bands = plan.map((slots, day) => ({
     top: plan.slice(0, day).reduce((y, k) => y + height(k) + GAP, 0),
-    height: height(kinds),
+    height: height(slots),
   }));
   const nodes = allChallenges(plan).map((challenge, i) => ({
     ...challenge,
-    y: bands[challenge.day].top + HEAD + (plan[challenge.day].indexOf(challenge.kind) + 0.5) * ROW - 8,
+    y: bands[challenge.day].top + HEAD + (plan[challenge.day].indexOf(challenge.slot) + 0.5) * ROW - 8,
     left: i % 2 === 0,
   }));
   const last = bands[bands.length - 1];
   return { bands, nodes, total: last.top + last.height };
 }
 
-const open = (day: number, kind: Kind, step?: string) =>
-  router.push({ pathname: '/challenge', params: { day, kind, ...(step ? { step } : {}) } });
+const open = (day: number, slot: Slot, step?: string) =>
+  router.push({ pathname: '/challenge', params: { day, kind: slot, ...(step ? { step } : {}) } });
 
 /** Startseite: oben die aktuelle Quest, darunter alle Challenges der Reise auf einer Linie. */
 export default function ProgressScreen() {
   const { state } = useGame();
   const theme = useTheme();
   const guide = nextStep(state, useNow());
+  const next = guide.status === 'step' ? playerOf(state, guide.step) : undefined;
   const [width, setWidth] = useState(0);
   const { bands, nodes, total } = useMemo(() => layout(state.plan), [state.plan]);
   const x = (left: boolean) => (left ? EDGE : width - EDGE);
@@ -69,7 +72,7 @@ export default function ProgressScreen() {
             {nodes.slice(1).map((to, i) => {
               const from = nodes[i];
               const middle = (from.y + to.y) / 2;
-              const done = challengeProgress(state, from.day, from.kind).complete;
+              const done = challengeProgress(state, from.day, from.slot).complete;
               return (
                 <Path
                   key={to.number}
@@ -96,22 +99,23 @@ export default function ProgressScreen() {
             </View>
           </View>
         ))}
-        {nodes.map(({ day, kind, number, y, left }) => {
-          const { complete } = challengeProgress(state, day, kind);
-          const skipped = challengeSkipped(state, day, kind);
-          const isNow = guide.status === 'step' && guide.step.day === day && guide.step.kind === kind;
-          const info = CHALLENGES[kind];
+        {nodes.map(({ day, slot, number, y, left }) => {
+          const { complete } = challengeProgress(state, day, slot);
+          const skipped = challengeSkipped(state, day, slot);
+          const isNow = guide.status === 'step' && guide.step.day === day && guide.step.slot === slot;
+          const info = CHALLENGES[kindOf(slot)];
+          const title = challengeTitle(state.plan, day, slot);
           return (
             <Pressable
               key={number}
               accessibilityRole="button"
-              accessibilityLabel={`Challenge ${number}: ${info.title}, ${DAYS[day].label}${skipped ? ', übersprungen' : complete ? ', erledigt' : isNow ? ', jetzt' : ''}`}
-              onPress={() => open(day, kind)}
+              accessibilityLabel={`Challenge ${number}: ${title}, ${DAYS[day].label}${skipped ? ', übersprungen' : complete ? ', erledigt' : isNow ? ', jetzt' : ''}`}
+              onPress={() => open(day, slot)}
               style={({ pressed }) => [styles.node, { top: y - NODE / 2, flexDirection: left ? 'row' : 'row-reverse' }, pressed && { opacity: 0.6 }]}>
-              <Stop state={skipped ? 'skipped' : complete ? 'done' : isNow ? 'now' : 'open'} size={NODE} number={number} />
+              <Stop state={skipped ? 'skipped' : complete ? 'done' : isNow ? 'now' : 'open'} size={NODE} number={number} turn={next === undefined ? undefined : colorOf(state, next)} />
               <View style={[styles.label, { alignItems: left ? 'flex-start' : 'flex-end' }]}>
                 <Text maxFontSizeMultiplier={1.3} style={[type.headline, { color: theme.text, textAlign: left ? 'left' : 'right' }]}>
-                  {info.title}
+                  {title}
                 </Text>
                 <View style={styles.status}>
                   <Symbol name={skipped ? 'forward.end.fill' : complete ? 'checkmark.circle.fill' : info.symbol} size={15} color={(complete && !skipped) || isNow ? theme.thread : theme.secondary} />
@@ -127,7 +131,7 @@ export default function ProgressScreen() {
       {state.phase === 'test' && (
         <Footnote>
           Testmodus: Alle Tage sind offen und zeigen Testmissionen. Am {DAYS[0].label} um Mitternacht startet das echte Spiel. Punkte,
-          Fortschritt und PINs aus dem Test werden dann gelöscht, Namen und roter Faden bleiben.
+          Fortschritt und PINs aus dem Test werden dann gelöscht, Namen, Farben und roter Faden bleiben.
         </Footnote>
       )}
     </Page>

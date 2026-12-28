@@ -82,20 +82,27 @@ Apple den ersten Build, das kann Tage dauern.
 - Die Missionen hängen am Platz (Person 1 bis 6), nicht am Namen.
 - Die Startseite „Fortschritt“ zeigt oben die aktuelle Quest und darunter alle Challenges. Bis 12 Uhr kommen zuerst offene Schritte vom Vorabend dran.
 - **Testmodus:** Bis zum 30.12. um Mitternacht sind alle Tage offen und zeigen Testmissionen. Dann startet das
-  echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Namen und roter Faden bleiben.
+  echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Namen, Farben und roter Faden bleiben.
 - **PIN:** Beim ersten Öffnen legt jede Person 4 Ziffern fest. Nach 5 falschen Versuchen ist der Platz 1 Minute
   gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Einstellungen“. Eine PIN gilt nur auf dem Handy, auf dem sie
   festgelegt wurde.
+- **Quest bearbeiten:** Challenges lassen sich beliebig oft einplanen und durch Ziehen verschieben, auch in einen anderen Tag. Gespielt wird von
+  oben nach unten. Nur das Finale gibt es einmal. Weitere Geheimmissionen am selben Tag zählen je 1 Punkt.
+- **Farben:** Jede Person wählt in den Einstellungen eine von 15 Farben, keine doppelt. Sie liegt hinter dem Profilbild und färbt die
+  aktuelle Quest, wenn die Person dran ist. Gelb heißt: alle zusammen.
 - Missionen öffnen im echten Spiel jeden Tag um Mitternacht. Eine offene Mission verschwindet nach
   45 Sekunden sowie beim Verlassen der App.
 
 ## The Race
 
-1. **Routen:** Start, Stationen und Zielort beider Teams stehen fest in `src/race/routes.ts`, ebenso der Startwert der Uhr
+1. **Standardroute:** Start, Stationen und Zielort beider Teams stehen in `src/race/routes.ts`, ebenso der Startwert der Uhr
    (Team B beginnt bei −2:00). Vor dem Start verrät die App nur den Startpunkt.
-2. **Teams:** Auf der Startseite „The Race“ antippen, dann „The Race öffnen“. Dort Namen und Personen eintragen. Beim Start wählt jedes
+2. **Einstellen:** Auf der Startseite „The Race“ antippen, dann „The Race öffnen“. Dort Teams, Route und Zeiten festlegen. Beim Start wählt jedes
    Handy Team A oder B.
-3. **Zweites iPhone:** App genauso installieren. „Teams teilen“, den Text ans andere Handy schicken und dort einfügen.
+   - **Eigene Orte:** Start, Ziel und 1 bis 8 Stationen je Team auf der Karte antippen oder suchen. Die Suche fragt OpenStreetMap (Nominatim).
+   - **Zeiten:** Pause je Station und Startwert jeder Uhr in Schritten von 30 Sekunden.
+   - Steht The Race mehrmals im roten Faden, hat jedes Rennen eigene Einstellungen. Auf dem Handy liegt immer nur ein Lauf; vor dem nächsten das Video sichern.
+3. **Zweites iPhone:** App genauso installieren. „Einstellungen teilen“, den Text ans andere Handy schicken und dort einfügen.
 4. **Ausprobieren:** „Mit simuliertem Weg testen“ spielt ein ganzes Rennen mit erfundenen Orten in etwa 2 Minuten, samt U-Bahn-Lücke und Video.
 
 Der Weg wird auch bei gesperrtem iPhone aufgezeichnet; es genügt „Beim Verwenden der App“. Wer die App im
@@ -108,7 +115,7 @@ Die Quellenangabe auf Karte und Video ist Pflicht und muss stehen bleiben.
 
 Die Porträts liegen in `assets/avatars/`, die Ganzkörperfiguren in `assets/figures/`. Die App erkennt sie an den ersten zwei Buchstaben des Namens, zum Beispiel „Lu“ für
 Lukas oder Luki. Passt kein Bild, erscheint der Anfangsbuchstabe. Zuordnung: `src/ui/avatars.ts`.
-Fürs Video in The Race liegen die Porträts zusätzlich klein in `src/ui/faces.generated.ts` (240 px, JPEG als Daten-URL). Wer ein Porträt tauscht, muss es dort ebenfalls erneuern.
+Fürs Video in The Race liegen die Porträts zusätzlich klein in `src/ui/faces.generated.ts` (240 px, PNG mit Transparenz als Daten-URL). Beide sind freigestellt, damit die gewählte Farbe dahinter erscheint. Wer ein Porträt tauscht, muss es dort ebenfalls erneuern.
 
 ## Entwicklung
 
@@ -124,7 +131,8 @@ npm run typecheck  # TypeScript
 | `src/game/ballot.ts` | Auslosung des Tabuworts: schreiben, abstimmen, Los |
 | `src/game/sidequests.ts` | Fragen der Sidequests (Deutsch, Italienisch, Englisch) |
 | `src/race/race.ts` | Regeln, Uhr und Weg von „The Race“ (reine Funktionen) |
-| `src/race/routes.ts` | Feste Orte und Startwert der Uhr |
+| `src/race/routes.ts` | Standardroute und Startwert der Uhr |
+| `src/race/art.ts` | Startbogen und Zielflagge für Karte, Video und App |
 | `src/race/page/` | Karte und Video; nach Änderungen `npm run build:map` ausführen |
 | `src/ui/avatars.ts` | Avatare der Spieler |
 | `src/game/game.ts` | Spiellogik (reine Funktionen) |

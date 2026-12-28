@@ -2,6 +2,7 @@
 import type { Map as MapLibre } from 'maplibre-gl';
 import { BufferTarget, canEncodeVideo, CanvasSource, Mp4OutputFormat, Output } from 'mediabunny';
 
+import { FINISH_FLAG, START_ARCH, type Art } from '../art';
 import type { Coord, Segment } from '../race';
 import { mapStyle, post } from './map';
 import type { Face, VideoData } from './messages';
@@ -169,12 +170,14 @@ async function render(map: MapLibre, canvas: HTMLCanvasElement, data: VideoData,
     // An jeder Station steht das Bild der Person, die dort geführt hat. Während der Aufnahme ist es groß.
     const holding = t >= INTRO && inLeg >= LEG;
     const zoomed = holding ? ease(clamp((inLeg - LEG) / 0.35)) * (1 - ease(clamp((inLeg - LEG - HOLD + 0.3) / 0.3))) : 0;
-    drawStop(ctx, toScreen(start), 'S', RED);
+    // Aus der Nähe so groß, dass das Team darunter durchgeht; in der Gesamtansicht klein.
+    const artScale = 5.6 - 3.2 * out;
+    drawArt(ctx, START_ARCH, toScreen(start), artScale);
     stops.forEach((stop, i) => {
-      if (i >= arrived) return;
       const { guide } = data.stops[i];
-      if (!guide) drawStop(ctx, toScreen(stop), 'Z', RED);
-      else if (i !== leg || !holding) drawGuide(ctx, faces[guide.face], toScreen(stop), i + 1, 1);
+      // Die Zielflagge weht von Anfang an, Stationen erscheinen erst bei der Ankunft.
+      if (!guide) drawArt(ctx, FINISH_FLAG, toScreen(stop), artScale);
+      else if (i < arrived && (i !== leg || !holding)) drawGuide(ctx, faces[guide.face], toScreen(stop), i + 1, 1);
     });
     const guide = holding ? data.stops[leg].guide : undefined;
     if (out === 0 && !guide) drawTeam(ctx, faces, toScreen(head));
@@ -229,10 +232,24 @@ function disc(ctx: CanvasRenderingContext2D, p: Point, radius: number, color: st
   ctx.fill();
 }
 
-function drawStop(ctx: CanvasRenderingContext2D, p: Point, label: string, color: string) {
-  disc(ctx, p, 40, '#fff');
-  disc(ctx, p, 33, color);
-  text(ctx, label, p.x, p.y + 14, 40, '#fff', 'center');
+/** Startbogen oder Zielflagge, mit dem Fuß auf dem Ort. */
+function drawArt(ctx: CanvasRenderingContext2D, { shapes, text: label, foot }: Art, p: Point, scale: number) {
+  ctx.save();
+  ctx.translate(p.x - foot.x * scale, p.y - foot.y * scale);
+  ctx.scale(scale, scale);
+  for (const { d, fill, outline } of shapes) {
+    const path = new Path2D(d);
+    if (outline) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.stroke(path);
+    }
+    ctx.fillStyle = fill;
+    ctx.fill(path);
+  }
+  if (label) text(ctx, label.value, label.x, label.y, label.size, label.fill, 'center', 800);
+  ctx.restore();
 }
 
 async function loadFace(face: Face): Promise<LoadedFace> {
@@ -249,7 +266,7 @@ async function loadFace(face: Face): Promise<LoadedFace> {
 /** Rundes Profilbild mit weißem Rand. */
 function drawFace(ctx: CanvasRenderingContext2D, face: LoadedFace, p: Point, radius: number) {
   disc(ctx, p, radius + 7, '#fff');
-  disc(ctx, p, radius, face.bitmap ? '#fff' : face.color);
+  disc(ctx, p, radius, face.color);
   if (!face.bitmap) return text(ctx, face.initial, p.x, p.y + radius * 0.36, radius, '#fff', 'center');
   ctx.save();
   ctx.beginPath();

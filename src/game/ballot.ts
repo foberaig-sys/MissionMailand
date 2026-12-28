@@ -1,7 +1,8 @@
 // Auslosung des Tabuworts: Erst schreibt jede Person heimlich ein Wort. Ist eines doppelt, gilt es sofort.
 // Sonst stimmt jede Person für ein fremdes Wort ab. Wer welches Wort geschrieben hat, zeigt die App nie.
 import { PLAYER_COUNT, type Ballot, type GameState, type WordOrigin } from './game';
-import { completeStep, partSteps, setWord } from './plan';
+import { slotKey, type Slot } from './content';
+import { completeStep, partSteps, setWord, type Step } from './plan';
 
 export const WORD_LENGTH = 30;
 
@@ -18,15 +19,19 @@ export const sameWordKey = (word: string) =>
 export type Turn = { round: 'write' | 'vote'; player: number };
 
 /** Wer als Nächstes dran ist. Beide Runden beginnen bei der ersten Person. */
-export function turnOf(state: GameState, day: number): Turn {
-  const { words, votes } = state.ballots[day] ?? emptyBallot();
+export function turnOf(state: GameState, day: number, slot: Slot = 'word'): Turn {
+  const { words, votes } = state.ballots[slotKey(day, slot)] ?? emptyBallot();
   const writer = words.indexOf(null);
   return writer >= 0 ? { round: 'write', player: writer } : { round: 'vote', player: Math.max(0, votes.indexOf(null)) };
 }
 
+/** Wer das Handy für diesen Schritt als Nächstes braucht. undefined = alle zusammen. */
+export const playerOf = (state: GameState, step: Step): number | undefined =>
+  step.kind === 'word' && step.part === 'start' ? turnOf(state, step.day, step.slot).player : step.player;
+
 /** Alle Wörter, alphabetisch: Die Reihenfolge verrät nicht, von wem sie sind. Nur das eigene ist markiert. */
-export const choicesFor = (state: GameState, day: number, player: number): { word: string; id: number; own: boolean }[] =>
-  (state.ballots[day]?.words ?? [])
+export const choicesFor = (state: GameState, day: number, player: number, slot: Slot = 'word'): { word: string; id: number; own: boolean }[] =>
+  (state.ballots[slotKey(day, slot)]?.words ?? [])
     .map((word, id) => ({ word: word ?? '', id, own: id === player }))
     .filter((choice) => choice.word !== '')
     .sort((a, b) => sameWordKey(a.word).localeCompare(sameWordKey(b.word)));
@@ -39,17 +44,17 @@ function pickTop(counts: number[], random: number): { index: number; lot: boolea
 }
 
 /** Legt das Wort fest. Der Schritt ist damit erledigt, und die geheimen Zettel werden gelöscht. */
-function decide(state: GameState, day: number, word: string, origin: WordOrigin): GameState {
-  return completeStep(setWord(state, day, word, origin), partSteps(day, 'word', 'start')[0], {});
+function decide(state: GameState, day: number, slot: Slot, word: string, origin: WordOrigin): GameState {
+  return completeStep(setWord(state, slotKey(day, slot), word, origin), partSteps(day, slot, 'start')[0], {});
 }
 
-export function submitWord(state: GameState, day: number, player: number, text: string, random: number): GameState {
+export function submitWord(state: GameState, day: number, player: number, text: string, random: number, slot: Slot = 'word'): GameState {
   const word = text.trim().slice(0, WORD_LENGTH);
-  const turn = turnOf(state, day);
+  const turn = turnOf(state, day, slot);
   if (turn.round !== 'write' || turn.player !== player || !sameWordKey(word)) return state;
-  const ballot = state.ballots[day] ?? emptyBallot();
+  const ballot = state.ballots[slotKey(day, slot)] ?? emptyBallot();
   const words = ballot.words.map((w, i) => (i === player ? word : w));
-  const next = { ...state, ballots: { ...state.ballots, [day]: { ...ballot, words } } };
+  const next = { ...state, ballots: { ...state.ballots, [slotKey(day, slot)]: { ...ballot, words } } };
   if (words.includes(null)) return next;
 
   // Jedes Wort zählt einmal, an der Stelle seiner ersten Nennung.
@@ -57,24 +62,24 @@ export function submitWord(state: GameState, day: number, player: number, text: 
   const counts = keys.map((key, i) => (keys.indexOf(key) === i ? keys.filter((k) => k === key).length : 0));
   if (Math.max(...counts) < 2) return next;
   const { index, lot } = pickTop(counts, random);
-  return decide(next, day, words[index]!, { by: 'double', count: counts[index], lot });
+  return decide(next, day, slot, words[index]!, { by: 'double', count: counts[index], lot });
 }
 
-export function castVote(state: GameState, day: number, player: number, choice: number, random: number): GameState {
-  const turn = turnOf(state, day);
-  if (turn.round !== 'vote' || turn.player !== player || !choicesFor(state, day, player).some((c) => c.id === choice && !c.own)) return state;
-  const ballot = state.ballots[day];
+export function castVote(state: GameState, day: number, player: number, choice: number, random: number, slot: Slot = 'word'): GameState {
+  const turn = turnOf(state, day, slot);
+  if (turn.round !== 'vote' || turn.player !== player || !choicesFor(state, day, player, slot).some((c) => c.id === choice && !c.own)) return state;
+  const ballot = state.ballots[slotKey(day, slot)];
   const votes = ballot.votes.map((v, i) => (i === player ? choice : v));
-  const next = { ...state, ballots: { ...state.ballots, [day]: { ...ballot, votes } } };
+  const next = { ...state, ballots: { ...state.ballots, [slotKey(day, slot)]: { ...ballot, votes } } };
   if (votes.includes(null)) return next;
 
   const counts = ballot.words.map((_, i) => votes.filter((v) => v === i).length);
   const { index, lot } = pickTop(counts, random);
-  return decide(next, day, ballot.words[index]!, { by: 'votes', count: counts[index], lot });
+  return decide(next, day, slot, ballot.words[index]!, { by: 'votes', count: counts[index], lot });
 }
 
-export function restartBallot(state: GameState, day: number): GameState {
-  const { [day]: _removed, ...ballots } = state.ballots;
+export function restartBallot(state: GameState, day: number, slot: Slot = 'word'): GameState {
+  const { [slotKey(day, slot)]: _removed, ...ballots } = state.ballots;
   return { ...state, ballots };
 }
 

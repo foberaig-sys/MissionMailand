@@ -1,17 +1,18 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DAYS } from '../game/content';
-import { alongside, CHALLENGES, stepPosition, stepTitle, stepWhen, type Guide, type Kind } from '../game/plan';
+import { playerOf } from '../game/ballot';
+import { DAYS, kindOf, type Slot } from '../game/content';
+import { colorOf } from '../game/game';
+import { alongside, CHALLENGES, challengeTitle, stepPosition, stepTitle, stepWhen, type Guide } from '../game/plan';
 import { useGame } from '../store';
 import { Avatar } from './Avatar';
 import { Symbol } from './Symbol';
 import { type, useTheme } from './theme';
 
 /** Das Wichtigste auf der ersten Seite: die aktuelle Quest, wer dran ist und was nebenbei läuft. */
-export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number, kind: Kind, step?: string) => void }) {
+export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number, slot: Slot, step?: string) => void }) {
   const { state } = useGame();
   const theme = useTheme();
-  const color = { color: theme.onSun };
 
   if (guide.status !== 'step') {
     const [title, text] =
@@ -31,33 +32,38 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
 
   const { step } = guide;
   const beside = alongside(state, step);
+  // Die Farbe zeigt, wer dran ist. Gelb heißt: alle zusammen.
+  const player = playerOf(state, step);
+  const { color: back, on } = player === undefined ? { color: theme.sun, on: theme.onSun } : colorOf(state, player);
+  const color = { color: on };
+  const title = challengeTitle(state.plan, step.day, step.slot);
   return (
     <View style={styles.wrap}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Aktuelle Quest am ${DAYS[step.day].label}: ${CHALLENGES[step.kind].title}. ${stepTitle(state, step)}. ${stepPosition(state.plan, step)}`}
-        onPress={() => onOpen(step.day, step.kind, step.id)}
-        style={({ pressed }) => [styles.card, { backgroundColor: theme.sun }, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }]}>
+        accessibilityLabel={`Aktuelle Quest am ${DAYS[step.day].label}: ${title}. ${stepTitle(state, step)}. ${stepPosition(state.plan, step)}`}
+        onPress={() => onOpen(step.day, step.slot, step.id)}
+        style={({ pressed }) => [styles.card, { backgroundColor: back }, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }]}>
         <Text maxFontSizeMultiplier={1.4} style={[type.subhead, color, { fontWeight: '600' }]}>
-          {stepWhen(step)} · {DAYS[step.day].label}
+          {stepWhen(state.plan, step)} · {DAYS[step.day].label}
         </Text>
         <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[type.largeTitle, color]}>
-          {CHALLENGES[step.kind].title}
+          {title}
         </Text>
         <View style={styles.main}>
           <Text maxFontSizeMultiplier={1.3} style={[type.title2, color, { flex: 1 }]}>
             {stepTitle(state, step)}
           </Text>
-          {step.player !== undefined ? (
-            <Avatar player={step.player} size={68} />
+          {player !== undefined ? (
+            <Avatar player={player} size={76} ring />
           ) : (
             <View style={[styles.icon, { backgroundColor: theme.onSun }]}>
               <Symbol name={CHALLENGES[step.kind].symbol} size={32} color={theme.sun} />
             </View>
           )}
         </View>
-        <View style={[styles.go, { backgroundColor: theme.onSun }]}>
-          <Text maxFontSizeMultiplier={1.4} style={[type.headline, { color: theme.sun }]}>
+        <View style={[styles.go, { backgroundColor: on }]}>
+          <Text maxFontSizeMultiplier={1.4} style={[type.headline, { color: back }]}>
             Los geht’s
           </Text>
         </View>
@@ -67,20 +73,20 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
       </Pressable>
       {beside.length > 0 && (
         <View style={styles.beside}>
-          {beside.map((kind) => (
+          {beside.map((slot) => (
             <Pressable
-              key={kind}
+              key={slot}
               accessibilityRole="button"
-              accessibilityLabel={`Läuft nebenbei: ${CHALLENGES[kind].title}`}
-              onPress={() => onOpen(step.day, kind)}
+              accessibilityLabel={`Läuft nebenbei: ${challengeTitle(state.plan, step.day, slot)}`}
+              onPress={() => onOpen(step.day, slot)}
               style={({ pressed }) => [styles.pill, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
-              <Symbol name={CHALLENGES[kind].symbol} size={18} color={theme.thread} />
+              <Symbol name={CHALLENGES[kindOf(slot)].symbol} size={18} color={theme.thread} />
               <View style={{ flexShrink: 1 }}>
                 <Text maxFontSizeMultiplier={1.3} style={[type.caption, { color: theme.secondary }]}>
                   Nebenbei
                 </Text>
                 <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3} style={[type.subhead, { color: theme.text, fontWeight: '600' }]}>
-                  {CHALLENGES[kind].title}
+                  {challengeTitle(state.plan, step.day, slot)}
                 </Text>
               </View>
             </Pressable>

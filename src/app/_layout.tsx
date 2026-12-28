@@ -40,13 +40,14 @@ function Root() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="challenge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="mission" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="plan" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plan" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="word" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
         <Stack.Screen name="quest" options={{ presentation: 'modal' }} />
         <Stack.Screen name="day-points" options={{ presentation: 'modal' }} />
         <Stack.Screen name="race" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="race-setup" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="race-course" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       </Stack>
     </>
   );

@@ -1,25 +1,27 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isOpen } from '../game/game';
+import { DAYS, type Slot } from '../game/content';
+import { colorOf, isOpen } from '../game/game';
+import { challengeTitle, raceIds } from '../game/plan';
 import { MapView } from '../race/MapView';
 import type { MapHandle } from '../race/mapTypes';
 import type { Marker, VideoData } from '../race/page/messages';
 import * as race from '../race/race';
-import { ROUTES, START_OFFSET_MS } from '../race/routes';
-import { raceActions, useRace, useSimulation } from '../race/store';
+import { raceActions, raceIdOf, setupOf, useRace, useSimulation } from '../race/store';
 import { hasVideo, saveVideo, shareVideo } from '../race/videoFile';
 import { useGame } from '../store';
-import { Avatar, AVATAR_COLORS } from '../ui/Avatar';
+import { Avatar } from '../ui/Avatar';
 import { faceFor } from '../ui/avatars';
 import { useNow } from '../ui/clock';
 import { Button, Card, dismiss, Footnote, Row, SectionTitle, Segments, Sheet, TextButton } from '../ui/components';
 import { confirm } from '../ui/confirm';
 import { haptic } from '../ui/haptics';
+import { RaceArt } from '../ui/RaceArt';
 import { Symbol } from '../ui/Symbol';
 import { type, useTheme } from '../ui/theme';
 
@@ -42,21 +44,35 @@ export default function RaceScreen() {
   useEffect(() => {
     if (outdated) raceActions.clearRun();
   }, [outdated]);
+  const params = useLocalSearchParams<{ race?: string }>();
   if (!loaded || outdated) return null;
-  return run ? <Game run={run} /> : <Lobby />;
+  const id = params.race ?? (run ? raceIdOf(run) : (raceIds(state.plan)[0] ?? '1/race'));
+  return run && raceIdOf(run) === id ? <Game run={run} /> : <Lobby id={id} />;
 }
 
 /** Vor dem Start: Team dieses Handys, Standort und Startknopf. */
-function Lobby() {
+function Lobby({ id }: { id: string }) {
   const { state } = useGame();
-  const { setup } = useRace();
+  const races = useRace();
+  const { run } = races;
+  const setup = setupOf(races, id);
   const theme = useTheme();
   const now = useNow();
   const [team, setTeam] = useState<0 | 1>(0);
   const [location, setLocation] = useState<'unknown' | 'granted' | 'denied' | 'skipped'>('unknown');
+  const [d, slot] = id.split('/') as [string, Slot];
+  const day = Number(d);
+  const planned = state.plan[day]?.includes(slot) ?? false;
+  const playable = planned && isOpen(state, day, now);
+  const course = race.courseOf(setup);
+  const missing = race.missingPlaces(course);
+  const route = race.routeFor(setup, team);
   const complete = race.teamsComplete(setup);
-  const day = state.plan.findIndex((kinds) => kinds.includes('race'));
-  const playable = day >= 0 && isOpen(state, day, now);
+  // Auf dem Handy liegt immer nur ein Lauf. Ein anderer muss erst weg.
+  const runTitle = () => {
+    const [otherDay, otherSlot] = raceIdOf(run!).split('/') as [string, Slot];
+    return `${state.plan[Number(otherDay)]?.includes(otherSlot) ? challengeTitle(state.plan, Number(otherDay), otherSlot) : 'The Race'} vom ${DAYS[Number(otherDay)]?.label ?? '?'}`;
+  };
 
   useEffect(() => {
     // Wer schon einmal zugestimmt hat, wird nicht noch einmal gefragt.
@@ -72,34 +88,64 @@ function Lobby() {
   };
 
   const start = (simulated: boolean) => {
-    haptic.open();
-    void raceActions.start({ phase: state.phase, team, gps: simulated || location === 'granted', simulated });
+    const go = () => {
+      if (run) raceActions.clearRun();
+      haptic.open();
+      void raceActions.start({ race: id, phase: state.phase, team, gps: simulated || location === 'granted', simulated });
+    };
+    if (!run) return go();
+    confirm(`${runTitle()} löschen?`, 'Auf diesem Handy hat nur ein Rennen Platz. Zeiten, Weg und Video des anderen gehen verloren. Habt ihr das Video schon gesichert?', 'Löschen und starten', go);
   };
 
   return (
     <Sheet
-      title="The Race"
+      title={planned ? `${challengeTitle(state.plan, day, slot)} · ${DAYS[day].label}` : 'The Race'}
       close="Schließen"
       fullScreen
       footer={
-        complete && playable && location !== 'unknown' && location !== 'denied' ? (
+        complete && route && playable && location !== 'unknown' && location !== 'denied' ? (
           <>
-            <Text style={[type.subhead, { color: theme.secondary, textAlign: 'center' }]}>
-              Start: {ROUTES[team].start.name}. Drückt beide gleichzeitig.
-              {START_OFFSET_MS[team] !== 0 && ` Eure Uhr beginnt bei ${race.formatTime(START_OFFSET_MS[team])}.`}
-            </Text>
+            <View style={styles.startLine}>
+              <RaceArt kind="start" size={34} />
+              <Text style={[type.subhead, { color: theme.secondary, flexShrink: 1 }]}>
+                Start: {route.start.name}. Drückt beide gleichzeitig.
+                {course.offsets[team] !== 0 && ` Eure Uhr beginnt bei ${race.formatTime(course.offsets[team])}.`}
+              </Text>
+            </View>
             <Button label="Start" style={styles.big} onPress={() => start(false)} />
           </>
         ) : undefined
       }>
-      <SectionTitle>1. Wer spielt mit wem?</SectionTitle>
+      {run && (
+        <Card style={{ marginTop: 12 }}>
+          <Row
+            title={runTitle()}
+            subtitle={race.finished(run) ? 'Ergebnis und Video liegen noch auf diesem Handy' : 'Läuft gerade auf diesem Handy'}
+            leading={<Symbol name="flag.checkered" size={24} color={theme.thread} />}
+            chevron
+            onPress={() => router.setParams({ race: raceIdOf(run) })}
+          />
+        </Card>
+      )}
+      <SectionTitle>1. Teams, Route und Zeiten</SectionTitle>
       <Card>
         <Row
           title={complete ? `${race.teamName(setup, 0)} gegen ${race.teamName(setup, 1)}` : 'Teams festlegen'}
           subtitle={complete ? 'Namen und Personen ändern' : 'Jedes Team braucht genau 3 Personen'}
           leading={<Symbol name={complete ? 'checkmark.circle.fill' : 'pencil.circle.fill'} size={26} color={theme.thread} />}
           chevron
-          onPress={() => router.push('/race-setup')}
+          onPress={() => router.push({ pathname: '/race-setup', params: { race: id } })}
+        />
+        <Row
+          title={!course.own ? 'Standardroute' : missing ? 'Eigene Route unvollständig' : 'Eigene Route'}
+          subtitle={
+            missing
+              ? `Noch ${missing} ${missing === 1 ? 'Ort fehlt' : 'Orte fehlen'}`
+              : `${course.own ? course.stops[0].length : race.STOP_COUNT} Stationen · Pause ${race.formatTime(course.pause)}${course.offsets.map((o, i) => (o ? ` · ${race.TEAM_LABELS[i]} ${race.formatTime(o)}` : '')).join('')}`
+          }
+          leading={<Symbol name={missing ? 'mappin.circle.fill' : 'checkmark.circle.fill'} size={26} color={theme.thread} />}
+          chevron
+          onPress={() => router.push({ pathname: '/race-setup', params: { race: id } })}
         />
       </Card>
 
@@ -148,7 +194,7 @@ function Lobby() {
               )}
             </View>
           </Card>
-          {!playable && <Footnote>{day < 0 ? 'The Race steht gerade nicht im roten Faden.' : 'Starten könnt ihr am Spieltag.'} Ausprobieren geht schon jetzt.</Footnote>}
+          {!playable && <Footnote>{planned ? 'Starten könnt ihr am Spieltag.' : 'Dieses Rennen steht gerade nicht im roten Faden.'} Ausprobieren geht schon jetzt.</Footnote>}
 
           <SectionTitle>Ausprobieren</SectionTitle>
           <Button label="Mit simuliertem Weg testen" kind="secondary" onPress={() => start(true)} />
@@ -179,7 +225,10 @@ function ask(title: string, message: string, action: string, onConfirm: () => vo
 
 function Game({ run }: { run: race.Run }) {
   const { state } = useGame();
-  const { setup, track, last, trackingFailed, saveFailed } = useRace();
+  const races = useRace();
+  const { track, last, trackingFailed, saveFailed } = races;
+  const setup = setupOf(races, raceIdOf(run));
+  const stopCount = race.stopCount(run);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const map = useRef<MapHandle>(null);
@@ -203,15 +252,17 @@ function Game({ run }: { run: race.Run }) {
   const arrived = run.arrivals.length;
   const markers = useMemo<Marker[]>(
     () => [
-      { lon: start.lon, lat: start.lat, label: 'Start', tone: 'start' },
+      { lon: start.lon, lat: start.lat, label: '', tone: 'start' },
       // Die Orte liegen nah beieinander: Erreichte zeigen nur ihre Nummer, damit sich nichts überdeckt.
       ...stops.slice(0, known).map((s, i): Marker =>
-        i < arrived
-          ? { lon: s.lon, lat: s.lat, label: i < race.STOP_COUNT ? `${i + 1}` : 'Ziel', tone: 'done' }
+        i === stopCount
+          ? { lon: s.lon, lat: s.lat, label: i < arrived ? '' : s.name, tone: 'finish' }
+          : i < arrived
+          ? { lon: s.lon, lat: s.lat, label: `${i + 1}`, tone: 'done' }
           : { lon: s.lon, lat: s.lat, label: s.name, tone: 'target' },
       ),
     ],
-    [start, stops, known, arrived],
+    [start, stops, known, arrived, stopCount],
   );
   const route = useMemo(() => race.segments(track, run.simulated), [track, run.simulated]);
   const me = useMemo(() => (last && running ? { coord: [last[2], last[1]] as race.Coord, accuracy: last[3] } : null), [last, running]);
@@ -285,6 +336,7 @@ function Game({ run }: { run: race.Run }) {
         )}
         {stage.kind === 'countdown' && (
           <View style={[styles.cover, { backgroundColor: theme.sun }]}>
+            <RaceArt kind="start" size={170} />
             <Text accessibilityLiveRegion="polite" allowFontScaling={false} style={[styles.countdown, { color: theme.onSun }]}>
               {Math.ceil(stage.left / 1000)}
             </Text>
@@ -297,10 +349,10 @@ function Game({ run }: { run: race.Run }) {
               <Text style={[type.title2, { color: theme.text, textAlign: 'center' }]}>
                 {name(run.guides[stage.index])} muss jetzt eine falsche Stadtführung aufnehmen!
               </Text>
-              <Text style={[type.body, { color: theme.secondary, textAlign: 'center' }]}>Mindestens 1 Minute, mit der normalen Kamera.</Text>
+              <Text style={[type.body, { color: theme.secondary, textAlign: 'center' }]}>{race.pauseMs(run) >= race.PAUSE_MS || run.simulated ? 'Mindestens 1 Minute' : `Ihr habt ${race.formatTime(race.pauseMs(run))} Zeit`}, mit der normalen Kamera.</Text>
               {stage.recorded ? (
                 <Text style={[type.headline, { color: theme.text, textAlign: 'center' }]}>
-                  {stage.index === race.STOP_COUNT - 1 ? 'Der Zielort' : 'Die nächste Station'} erscheint in {race.formatTime(stage.pauseLeft + 999)}
+                  {stage.index === stopCount - 1 ? 'Der Zielort' : 'Die nächste Station'} erscheint in {race.formatTime(stage.pauseLeft + 999)}
                 </Text>
               ) : (
                 <Button
@@ -339,19 +391,22 @@ function Game({ run }: { run: race.Run }) {
                   ? `Pause noch ${race.formatTime(stage.pauseLeft + 999)}`
                   : 'Die Uhr läuft wieder!'
                 : stage.kind === 'travel'
-                  ? stage.index < race.STOP_COUNT
-                    ? `Station ${stage.index + 1} von ${race.STOP_COUNT}`
+                  ? stage.index < stopCount
+                    ? `Station ${stage.index + 1} von ${stopCount}`
                     : 'Zielort für beide Teams'
                   : 'Gleich geht es los'}
             </Text>
           </View>
           {target && (
             <>
-              <View>
+              <View style={styles.target}>
+                {stage.kind === 'travel' && stage.index === stopCount && <RaceArt kind="finish" size={44} />}
+                <View style={{ flex: 1 }}>
                 <Text style={[type.title2, { color: theme.text }]}>{target.name}</Text>
                 <Text style={[type.body, { color: theme.secondary }]}>
                   {distance !== null ? `Noch ${race.formatDistance(distance)} Luftlinie` : run.gps ? 'Entfernung unbekannt, gerade kein GPS' : 'Ohne Standort'}
                 </Text>
+                </View>
               </View>
               <Button label="Angekommen" style={styles.big} onPress={arrive} />
               <Button label="Route öffnen" kind="secondary" onPress={() => openRoute(target)} />
@@ -376,6 +431,7 @@ type Video = ReturnType<typeof useVideo>;
 
 /** Lässt die Kartenseite das Video rechnen und legt es auf dem Handy ab. */
 function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[], name: (p: number) => string, map: React.RefObject<MapHandle | null>) {
+  const { state } = useGame();
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(() => {
@@ -397,13 +453,13 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
   const share = () => shareVideo().catch(() => setError('Das Teilen-Menü ließ sich nicht öffnen.'));
 
   const create = () => {
-    const end = run.arrivals[race.LEG_COUNT - 1].at;
+    const end = run.arrivals[race.legCount(run) - 1].at;
     const legs = race.legTimes(run, end);
     const { start, targets } = race.routeOf(run);
     const paths = race.legSegments(run, track);
     const { players } = setup.teams[run.team];
     const data: VideoData = {
-      faces: players.map((p) => ({ initial: name(p).slice(0, 1).toUpperCase(), color: AVATAR_COLORS[p], image: faceFor(name(p)) })),
+      faces: players.map((p) => ({ initial: name(p).slice(0, 1).toUpperCase(), color: colorOf(state, p).color, image: faceFor(name(p)) })),
       team: race.teamName(setup, run.team),
       total: race.formatTime(race.totalTime(run, end)),
       totalNote: `Gesamtzeit ohne Aufnahmen${offsetNote(run)}`,
@@ -411,7 +467,7 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
       stops: targets.map((stop, i) => ({
         name: stop.name,
         time: race.formatTime(legs[i]),
-        guide: i < race.STOP_COUNT ? { name: name(run.guides[i]), face: players.indexOf(run.guides[i]) } : undefined,
+        guide: i < race.stopCount(run) ? { name: name(run.guides[i]), face: players.indexOf(run.guides[i]) } : undefined,
         coord: [stop.lon, stop.lat],
         segments: paths[i],
       })),
@@ -446,10 +502,11 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
 }
 
 function Result({ run, name, video }: { run: race.Run; name: (p: number) => string; video: Video }) {
-  const { setup } = useRace();
+  const setup = setupOf(useRace(), raceIdOf(run));
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const end = run.arrivals[race.LEG_COUNT - 1].at;
+  const stopCount = race.stopCount(run);
+  const end = run.arrivals[stopCount].at;
   const legs = race.legTimes(run, end);
   const stops = race.routeOf(run).targets;
 
@@ -482,13 +539,13 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
           <Row
             key={i}
             title={stop.name}
-            subtitle={`${i < race.STOP_COUNT ? `Führung: ${name(run.guides[i])}` : 'Zielort'}${note(run.arrivals[i])}`}
+            subtitle={`${i < stopCount ? `Führung: ${name(run.guides[i])}` : 'Zielort'}${note(run.arrivals[i])}`}
             leading={
-              i < race.STOP_COUNT ? (
+              i < stopCount ? (
                 <Avatar player={run.guides[i]} size={36} />
               ) : (
                 <View style={styles.flag}>
-                  <Symbol name="flag.checkered" size={24} color={theme.thread} />
+                  <RaceArt kind="finish" size={32} />
                 </View>
               )
             }
@@ -515,6 +572,8 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
 
 const styles = StyleSheet.create({
   big: { minHeight: 60, borderRadius: 30 },
+  startLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  target: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   people: { flexDirection: 'row', marginTop: 14 },
   person: { flex: 1, alignItems: 'center', gap: 4 },
   block: { padding: 16, gap: 10 },

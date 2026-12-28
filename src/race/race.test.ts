@@ -117,7 +117,7 @@ test('Simulierter Weg erzeugt je Abschnitt eine Lücke; ohne GPS bleibt die Luft
   let run = race.newRun(setup, { ...options, simulated: true }, T - race.COUNTDOWN_MS);
   let track: race.TrackPoint[] = [];
   let now = T;
-  for (let i = 0; i < race.LEG_COUNT; i++) {
+  for (let i = 0; i < race.legCount(run); i++) {
     for (; now < race.legStart(run, i) + 21_000; now += 500) {
       const point = race.simulatedPoint(run, now);
       if (point) track = race.addPoints(run, track, [point]);
@@ -130,6 +130,53 @@ test('Simulierter Weg erzeugt je Abschnitt eine Lücke; ohne GPS bleibt die Luft
   assert.equal(legs.length, 4);
   for (const leg of legs) assert.equal(leg.filter((s) => s.gap).length, 1);
   assert.deepEqual(race.legSegments(run, []).map((l) => l.map((s) => s.gap)), [[true], [true], [true], [true]]);
+});
+
+const place = (name: string, i: number): race.Place => ({ name, lat: 45.46 + i / 1000, lon: 9.19 });
+const own: race.Course = { own: true, start: place('Bar', 0), finish: place('', 9), stops: [[place('A1', 1), place('', 2)], [place('B1', 3), place('B2', 4)]], offsets: [60_000, 0], pause: 60_000 };
+
+test('Eigene Route mit eigenen Zeiten; ein laufendes Rennen behält sie', () => {
+  const custom = { ...setup, course: own };
+  assert.deepEqual(race.routeFor(custom, 0)!.targets.map((p) => p.name), ['A1', 'Station 2', 'Ziel']);
+  let run = race.newRun(custom, { ...options, race: '1/race~2' }, T - race.COUNTDOWN_MS);
+  assert.deepEqual([race.legCount(run), race.stopCount(run), run.guides.length, race.totalTime(run, T)], [3, 2, 2, min]);
+  run = race.finishRecording(race.arrive(run, 0, T + min, 5, false), 0, T + 2 * min);
+  assert.deepEqual(race.stageOf(run, T + 2 * min), { kind: 'travel', index: 1 });
+  assert.deepEqual(race.parseRun(JSON.stringify(run)), run);
+  run = race.finishRecording(race.arrive(run, 1, T + 3 * min, 5, false), 1, T + 4 * min);
+  run = race.arrive(run, 2, T + 5 * min, 5, false);
+  assert.equal(race.finished(run), true);
+  assert.equal(race.totalTime(run, T + 9 * min), 4 * min);
+  assert.equal(race.legSegments(run, []).length, 3);
+  // Der Probelauf bleibt bei den erfundenen Orten.
+  assert.equal(race.routeOf(race.newRun(custom, { ...options, simulated: true }, T)), TEST_ROUTE);
+  const old = race.newRun(setup, options, T);
+  const { offset: _o, pause: _p, ...before } = old;
+  assert.equal(race.totalTime(race.parseRun(JSON.stringify({ ...before, team: 1 }))!, T), -2 * min, 'Lauf aus der vorigen Version');
+});
+
+test('Anzahl der Stationen: Personen führen gleich oft, Fehlendes verhindert den Start', () => {
+  const more = race.withStopCount(own, 7);
+  assert.deepEqual([more.stops.map((l) => l.length), race.missingPlaces(more)], [[7, 7], 10]);
+  assert.equal(race.routeFor({ ...setup, course: more }, 0), null);
+  assert.equal(race.withStopCount(own, 99).stops[0].length, race.MAX_STOPS);
+  assert.deepEqual(race.withoutStop(own, 0).stops.map((l) => l[0]!.name), ['', 'B2']);
+  assert.equal(race.withStopCount(own, 0).stops[0].length, 1);
+  const full = { ...own, stops: [0, 1].map(() => Array.from({ length: 6 }, (_, i) => place(`${i}`, i))) as race.Course['stops'] };
+  const { guides } = race.newRun({ ...setup, course: full }, options, T);
+  assert.deepEqual([0, 2, 4].map((p) => guides.filter((g) => g === p).length), [2, 2, 2]);
+  assert.equal(race.missingPlaces(race.standardCourse()), 0);
+});
+
+test('Geteilt wird die eigene Route unleserlich, die Standardroute gar nicht', () => {
+  const names = ['Älex', 'B', '', '', '', ''];
+  const text = race.shareText({ ...setup, course: own }, names, ['red']);
+  assert.ok(!text.includes('A1') && !text.includes('Bar'));
+  assert.deepEqual(race.parseSetup(text), { ...setup, names, colors: ['red'], course: own });
+  assert.equal(JSON.parse(race.shareText({ ...setup, course: race.standardCourse() }, names, [])).course, undefined);
+  assert.equal(race.parseSetup(JSON.stringify({ ...setup, course: { own: true, stops: 'x' } }))!.course, undefined);
+  const odd = race.parseSetup(JSON.stringify({ ...setup, course: { own: true, stops: [[{ lat: 'x' }], []], pause: 5, offsets: [9e9] } }))!.course!;
+  assert.deepEqual([odd.stops, odd.pause, odd.offsets], [[[null], [null]], race.MIN_PAUSE_MS, [race.MAX_OFFSET_MS, -2 * min]]);
 });
 
 test('Zeiten und Entfernungen lesbar', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { playerName } from '../game/game';
+import { colorOf, playerName } from '../game/game';
 import { useGame } from '../store';
 import { Avatar } from './Avatar';
 import { figureFor } from './avatars';
@@ -72,7 +72,7 @@ export function Figure({ player }: { player: number }) {
   const shadow = Animated.multiply(enter, hop.interpolate({ inputRange: [0, 1], outputRange: [1, 0.75] }));
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={playerName(state, player)} style={[styles.stage, { height: stage, backgroundColor: theme.sun }]}>
+    <View accessible accessibilityRole="image" accessibilityLabel={playerName(state, player)} style={[styles.stage, { height: stage, backgroundColor: colorOf(state, player).color }]}>
       <Animated.View style={[styles.shadow, { backgroundColor: theme.onSun, width: height * 0.4, height: height * 0.4, bottom: FLOOR + 6 - height * 0.2, transform: [{ scaleX: shadow }, { scaleY: 0.12 }] }]} />
       <Animated.View style={[styles.figure, size, { transform: [{ translateY }] }]}>
         <Animated.Image

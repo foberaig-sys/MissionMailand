@@ -1,15 +1,17 @@
 // Regeln von „The Race“ ohne React und ohne Netz. Die Uhr rechnet nur mit gespeicherten Zeitpunkten,
 // stimmt also auch nach gesperrtem Handy, Absturz oder Neustart.
 
-import { ROUTES, START_OFFSET_MS, TEST_ROUTE } from './routes';
+import { ROUTES, START_OFFSET_MS, TEST_ROUTE, type Route } from './routes';
 
-/** Stationen je Team, an denen eine Führung aufgenommen wird. */
+/** Stationen je Team auf der Standardroute. */
 export const STOP_COUNT = 3;
-/** Etappen: drei Stationen und der gemeinsame Zielort. */
-export const LEG_COUNT = STOP_COUNT + 1;
+export const MAX_STOPS = 8;
 export const TEAM_SIZE = 3;
 export const COUNTDOWN_MS = 3_000;
 export const PAUSE_MS = 90_000;
+export const MIN_PAUSE_MS = 30_000;
+export const MAX_PAUSE_MS = 10 * 60_000;
+export const MAX_OFFSET_MS = 30 * 60_000;
 /** Kürzere Pause beim Ausprobieren mit simuliertem Weg. */
 export const SIMULATED_PAUSE_MS = 10_000;
 /** Weiter entfernt fragt „Angekommen“ nach. */
@@ -26,15 +28,72 @@ const FRESH_MS = 60_000;
 export type Place = { name: string; lat: number; lon: number };
 export type Team = { name: string; players: number[] };
 /** `names`: Spielernamen je Platz, damit sie auch auf dem zweiten Handy stehen. */
-export type RaceSetup = { teams: [Team, Team]; names?: string[] };
+export type RaceSetup = { teams: [Team, Team]; names?: string[]; /** Farben der Spieler, nur beim Teilen. */ colors?: string[]; /** Fehlt = Standard. */ course?: Course };
+
+/** Route und Zeiten eines Rennens. */
+export type Course = {
+  /** Eigene Orte statt der eingebauten, geheimen Route. */
+  own: boolean;
+  start: Place | null;
+  finish: Place | null;
+  /** Stationen je Team. Beide haben gleich viele. */
+  stops: [(Place | null)[], (Place | null)[]];
+  /** Stand der Uhr beim Start, je Team. Negativ = Vorteil. */
+  offsets: [number, number];
+  /** Pause der Uhr an jeder Station. */
+  pause: number;
+};
+
+export const standardCourse = (): Course => ({
+  own: false,
+  start: ROUTES[0].start,
+  finish: null,
+  stops: [Array(STOP_COUNT).fill(null), Array(STOP_COUNT).fill(null)],
+  offsets: [...START_OFFSET_MS],
+  pause: PAUSE_MS,
+});
+export const courseOf = (setup: RaceSetup): Course => setup.course ?? standardCourse();
+export const isStandardCourse = (setup: RaceSetup) => {
+  const { own, offsets, pause } = courseOf(setup);
+  return !own && pause === PAUSE_MS && offsets.every((o, i) => o === START_OFFSET_MS[i]);
+};
+
+/** Noch nicht gesetzte Orte der eigenen Route. */
+export const missingPlaces = ({ own, start, finish, stops }: Course) => (own ? [start, finish, ...stops.flat()].filter((p) => !p).length : 0);
+
+/** Weg eines Teams; null, solange Orte fehlen. */
+export function routeFor(setup: RaceSetup, team: 0 | 1): Route | null {
+  const course = courseOf(setup);
+  if (!course.own) return ROUTES[team];
+  if (missingPlaces(course)) return null;
+  const named = (place: Place | null, fallback: string): Place => ({ ...place!, name: place!.name.trim() || fallback });
+  return {
+    start: named(course.start, 'Start'),
+    targets: [...course.stops[team].map((p, i) => named(p, `Station ${i + 1}`)), named(course.finish, 'Ziel')],
+  };
+}
+
+/** Mehr oder weniger Stationen, für beide Teams gleich. */
+export function withStopCount(course: Course, count: number): Course {
+  const size = Math.max(1, Math.min(MAX_STOPS, count));
+  return { ...course, stops: course.stops.map((list) => Array.from({ length: size }, (_, i) => list[i] ?? null)) as Course['stops'] };
+}
+export const withoutStop = (course: Course, index: number): Course =>
+  course.stops[0].length <= 1 ? course : { ...course, stops: course.stops.map((list) => list.filter((_, i) => i !== index)) as Course['stops'] };
 
 export type Arrival = { at: number; distance: number | null; forced?: boolean };
 export type Run = {
+  /** Kennung des Rennens im roten Faden, zum Beispiel „1/race“. */
+  race?: string;
+  /** Eigene Route, beim Start festgehalten. Fehlt = Standard. */
+  route?: Route;
+  offset?: number;
+  pause?: number;
   phase: 'test' | 'real';
   team: 0 | 1;
   /** Beginn der Zeitmessung nach dem Countdown. */
   startAt: number;
-  /** Wer an Station 1, 2 und 3 die Führung aufnimmt. */
+  /** Wer an welcher Station die Führung aufnimmt. */
   guides: number[];
   arrivals: Arrival[];
   /** Zeitpunkte, zu denen die Aufnahme als fertig gemeldet wurde. */
@@ -57,7 +116,10 @@ export const TEAM_LABELS = ['Team A', 'Team B'];
 export const teamName = (setup: RaceSetup, team: number) => setup.teams[team].name.trim() || TEAM_LABELS[team];
 
 /** Orte dieses Laufs. Beim Ausprobieren sind es erfundene. */
-export const routeOf = (run: Run) => (run.simulated ? TEST_ROUTE : ROUTES[run.team]);
+export const routeOf = (run: Run): Route => (run.simulated ? TEST_ROUTE : (run.route ?? ROUTES[run.team]));
+/** Etappen: alle Stationen und der gemeinsame Zielort. */
+export const legCount = (run: Run) => routeOf(run).targets.length;
+export const stopCount = (run: Run) => legCount(run) - 1;
 
 /** Beide Teams haben genau drei Personen. */
 export const teamsComplete = (setup: RaceSetup) => setup.teams.every((t) => t.players.length === TEAM_SIZE);
@@ -65,6 +127,34 @@ export const teamsComplete = (setup: RaceSetup) => setup.teams.every((t) => t.pl
 /** Name einer Person: der von diesem Handy, sonst der aus der geteilten Teams. */
 export const personName = (setup: RaceSetup, names: string[], player: number) =>
   names[player]?.trim() || setup.names?.[player]?.trim() || `Person ${player + 1}`;
+
+function parsePlace(raw: any): Place | null {
+  const ok = raw && Number.isFinite(raw.lat) && Number.isFinite(raw.lon) && Math.abs(raw.lat) <= 85 && Math.abs(raw.lon) <= 180;
+  return ok ? { name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : '', lat: raw.lat, lon: raw.lon } : null;
+}
+
+/** Route und Zeiten aus Gespeichertem oder Geteiltem. Unbrauchbares wird zum Standard. */
+function parseCourse(raw: any): Course | undefined {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.stops) || raw.stops.length !== 2 || !raw.stops.every(Array.isArray)) return undefined;
+  const standard = standardCourse();
+  const count = raw.stops[0].length;
+  const time = (value: any, fallback: number, min: number, max: number) => (Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback);
+  return withStopCount(
+    {
+      own: raw.own === true,
+      start: parsePlace(raw.start),
+      finish: parsePlace(raw.finish),
+      stops: raw.stops.map((list: any[]) => list.map(parsePlace)) as Course['stops'],
+      offsets: standard.offsets.map((o, i) => time(raw.offsets?.[i], o, -MAX_OFFSET_MS, MAX_OFFSET_MS)) as Course['offsets'],
+      pause: time(raw.pause, PAUSE_MS, MIN_PAUSE_MS, MAX_PAUSE_MS),
+    },
+    count,
+  );
+}
+
+/** Text fürs zweite Handy. Die Route ist verschlüsselt, damit sie niemand in der Nachricht mitliest. */
+export const shareText = (setup: RaceSetup, names: string[], colors: string[]): string =>
+  JSON.stringify({ teams: setup.teams, names, colors, ...(isStandardCourse(setup) ? {} : { course: btoa(encodeURIComponent(JSON.stringify(setup.course))) }) });
 
 /** Liest gespeicherte oder geteilte Teams. null = nicht lesbar. */
 export function parseSetup(raw: string | null): RaceSetup | null {
@@ -81,7 +171,9 @@ export function parseSetup(raw: string | null): RaceSetup | null {
       ),
     })) as [Team, Team];
     const names = Array.isArray(data.names) ? data.names.slice(0, 6).map((n: any) => (typeof n === 'string' ? n.slice(0, 20) : '')) : undefined;
-    return { teams, ...(names ? { names } : {}) };
+    const course = parseCourse(typeof data.course === 'string' ? JSON.parse(decodeURIComponent(atob(data.course))) : data.course);
+    const colors = Array.isArray(data.colors) ? data.colors.filter((c: any) => typeof c === 'string').slice(0, 6) : undefined;
+    return { teams, ...(names ? { names } : {}), ...(colors ? { colors } : {}), ...(course ? { course } : {}) };
   } catch {
     return null;
   }
@@ -91,7 +183,9 @@ export function parseRun(raw: string | null): Run | null {
   try {
     const run = JSON.parse(raw ?? '');
     const valid =
-      run && typeof run.startAt === 'number' && (run.team === 0 || run.team === 1) && Array.isArray(run.arrivals) && Array.isArray(run.recorded) && run.guides?.length === STOP_COUNT;
+      run && typeof run.startAt === 'number' && (run.team === 0 || run.team === 1) && Array.isArray(run.arrivals) && Array.isArray(run.recorded) &&
+      (run.route === undefined || (parsePlace(run.route?.start) && run.route.targets?.length > 1 && run.route.targets.every(parsePlace))) &&
+      run.guides?.length === stopCount(run);
     return valid ? run : null;
   } catch {
     return null;
@@ -107,15 +201,29 @@ export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
   return result;
 }
 
-export const newRun = (setup: RaceSetup, options: Pick<Run, 'phase' | 'team' | 'gps' | 'simulated'>, now: number): Run => ({
-  ...options,
-  startAt: now + COUNTDOWN_MS,
-  guides: shuffle(setup.teams[options.team].players),
-  arrivals: [],
-  recorded: [],
-});
+/** Alle kommen gleich oft dran: erst jede Person einmal, dann von vorn. */
+function drawGuides(players: number[], count: number): number[] {
+  const list: number[] = [];
+  while (list.length < count && players.length) list.push(...shuffle(players));
+  return list.slice(0, count);
+}
 
-export const pauseMs = (run: Run) => (run.simulated ? SIMULATED_PAUSE_MS : PAUSE_MS);
+export function newRun(setup: RaceSetup, options: Pick<Run, 'race' | 'phase' | 'team' | 'gps' | 'simulated'>, now: number): Run {
+  const { own, offsets, pause } = courseOf(setup);
+  const route = own && !options.simulated ? routeFor(setup, options.team) : null;
+  return {
+    ...options,
+    ...(route ? { route } : {}),
+    offset: offsets[options.team],
+    pause,
+    startAt: now + COUNTDOWN_MS,
+    guides: drawGuides(setup.teams[options.team].players, route ? route.targets.length - 1 : STOP_COUNT),
+    arrivals: [],
+    recorded: [],
+  };
+}
+
+export const pauseMs = (run: Run) => (run.simulated ? SIMULATED_PAUSE_MS : (run.pause ?? PAUSE_MS));
 
 /** Beginn eines Abschnitts: Start oder Ende der Pause an der Station davor. */
 export const legStart = (run: Run, index: number) => (index === 0 ? run.startAt : run.arrivals[index - 1].at + pauseMs(run));
@@ -131,7 +239,7 @@ export function stageOf(run: Run, now: number): Stage {
   if (now < run.startAt) return { kind: 'countdown', left: Math.min(COUNTDOWN_MS, run.startAt - now) };
   const last = run.arrivals.length - 1;
   if (last < 0) return { kind: 'travel', index: 0 };
-  if (last === LEG_COUNT - 1) return { kind: 'result' };
+  if (last === legCount(run) - 1) return { kind: 'result' };
   const recorded = run.recorded.length > last;
   const pauseLeft = Math.max(0, Math.min(pauseMs(run), run.arrivals[last].at + pauseMs(run) - now));
   // Das nächste Ziel erscheint erst, wenn die Uhr wieder läuft. So bringt frühes Tippen keinen Vorteil.
@@ -140,14 +248,14 @@ export function stageOf(run: Run, now: number): Stage {
 
 /** Reisezeiten je Abschnitt ohne Aufnahmepausen; der laufende Abschnitt zählt bis jetzt. */
 export function legTimes(run: Run, now: number): number[] {
-  const count = Math.min(LEG_COUNT, run.arrivals.length + 1);
+  const count = Math.min(legCount(run), run.arrivals.length + 1);
   return Array.from({ length: count }, (_, i) => Math.max(0, (run.arrivals[i]?.at ?? now) - legStart(run, i)));
 }
 /** Zeit, mit der die Uhr dieses Teams beginnt. */
-export const startOffset = (run: Run) => START_OFFSET_MS[run.team];
+export const startOffset = (run: Run) => run.offset ?? START_OFFSET_MS[run.team];
 /** Gesamtzeit einschließlich Startwert. Für Team B anfangs negativ. */
 export const totalTime = (run: Run, now: number) => legTimes(run, now).reduce((a, b) => a + b, startOffset(run));
-export const finished = (run: Run) => run.arrivals.length === LEG_COUNT;
+export const finished = (run: Run) => run.arrivals.length === legCount(run);
 
 /** Meldet die Ankunft an genau dieser Station. Doppeltes Tippen ändert nichts. */
 export function arrive(run: Run, index: number, now: number, distance: number | null, forced: boolean): Run {
@@ -173,7 +281,7 @@ export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon
 
 /** Nimmt neue Messungen auf. Verworfen werden nur ungenaue, veraltete und solche außerhalb der Spielzeit. */
 export function addPoints(run: Run, track: TrackPoint[], points: TrackPoint[]): TrackPoint[] {
-  const end = run.arrivals[LEG_COUNT - 1]?.at ?? Infinity;
+  const end = run.arrivals[legCount(run) - 1]?.at ?? Infinity;
   const result = [...track];
   for (const point of points) {
     const [t, lat, lon, accuracy] = point;
@@ -242,7 +350,7 @@ export function legSegments(run: Run, track: readonly TrackPoint[]): Segment[][]
 /** Erfundener Weg zum Ausprobieren: je Abschnitt 20 Sekunden, dazwischen eine U-Bahn-Lücke. */
 export function simulatedPoint(run: Run, now: number): TrackPoint | null {
   const index = run.arrivals.length;
-  if (index >= LEG_COUNT || now < legStart(run, index)) return null;
+  if (index >= legCount(run) || now < legStart(run, index)) return null;
   const { start, targets: stops } = routeOf(run);
   const from = index === 0 ? start : stops[index - 1];
   const to = stops[index];

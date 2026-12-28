@@ -1,26 +1,35 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PLAYER_COUNT } from '../game/game';
-import { parseSetup, TEAM_LABELS, type RaceSetup } from '../race/race';
-import { raceActions, useRace } from '../race/store';
+import * as race from '../race/race';
+import { raceActions, setupOf, useRace } from '../race/store';
 import { useGame } from '../store';
-import { Button, Card, Footnote, PlayerPicker, SectionTitle, Sheet } from '../ui/components';
+import { Button, Card, Footnote, PlayerPicker, Row, SectionTitle, Segments, Sheet } from '../ui/components';
 import { haptic } from '../ui/haptics';
+import { Symbol } from '../ui/Symbol';
 import { type, useTheme } from '../ui/theme';
 
-/** Namen und Personen beider Teams. Die Routen sind fest eingebaut. */
+const STEP_MS = 30_000;
+
+/** Einstellungen eines Rennens: Teams, Route und Zeiten. */
 export default function RaceSetupScreen() {
-  const { state, setName } = useGame();
-  const { setup } = useRace();
+  const { state, setName, setColors } = useGame();
+  const { race: id = '1/race' } = useLocalSearchParams<{ race?: string }>();
+  const setup = setupOf(useRace(), id);
   const theme = useTheme();
   const [pasted, setPasted] = useState('');
   const [message, setMessage] = useState('');
   const input = [type.body, styles.input, { color: theme.text, backgroundColor: theme.card }];
 
-  const change = (next: RaceSetup) => raceActions.setSetup(next);
-  const team = (index: number, part: Partial<RaceSetup['teams'][number]>) =>
-    change({ ...setup, teams: setup.teams.map((t, i) => (i === index ? { ...t, ...part } : t)) as RaceSetup['teams'] });
+  const change = (next: race.RaceSetup) => raceActions.setSetup(id, next);
+  const team = (index: number, part: Partial<race.Team>) =>
+    change({ ...setup, teams: setup.teams.map((t, i) => (i === index ? { ...t, ...part } : t)) as race.RaceSetup['teams'] });
+  const course = race.courseOf(setup);
+  const setCourse = (part: Partial<race.Course>) => change({ ...setup, course: { ...course, ...part } });
+  const missing = race.missingPlaces(course);
+  const total = 2 + 2 * course.stops[0].length;
 
   /** Wer nicht in Team A ist, spielt in Team B. */
   const togglePlayer = (player: number) => {
@@ -31,32 +40,66 @@ export default function RaceSetupScreen() {
   };
 
   const load = () => {
-    const next = parseSetup(pasted);
+    const next = race.parseSetup(pasted);
     if (!next) {
       haptic.error();
-      setMessage('Das sind keine gültigen Teams. Kopiert den ganzen Text aus der Nachricht.');
+      setMessage('Das sind keine gültigen Einstellungen. Kopiert den ganzen Text aus der Nachricht.');
       return;
     }
-    change(next);
+    const { colors, ...rest } = next;
+    change(rest);
     next.names?.forEach((name, i) => name.trim() && !state.names[i].trim() && setName(i, name));
+    if (colors) setColors(colors);
     haptic.success();
     setPasted('');
-    setMessage('Übernommen. Beide Handys haben jetzt dieselben Teams.');
+    setMessage('Übernommen. Beide Handys haben jetzt dieselben Teams, dieselbe Route und dieselben Zeiten.');
+  };
+
+  const stepper = (label: string, value: number, min: number, max: number, onChange: (value: number) => void) => {
+    const button = (by: 1 | -1) => {
+      const next = value + by * STEP_MS;
+      const off = next < min || next > max;
+      return (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: 30 Sekunden ${by > 0 ? 'mehr' : 'weniger'}`}
+          disabled={off}
+          onPress={() => {
+            haptic.select();
+            onChange(next);
+          }}
+          style={({ pressed }) => [styles.step, { backgroundColor: theme.fill }, off && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}>
+          <Symbol name={by > 0 ? 'plus' : 'minus'} size={16} color={theme.text} />
+        </Pressable>
+      );
+    };
+    return (
+      <Row
+        title={label}
+        trailing={
+          <View style={styles.stepper}>
+            {button(-1)}
+            <Text style={[type.headline, styles.value, { color: theme.text }]}>{race.formatTime(value)}</Text>
+            {button(1)}
+          </View>
+        }
+      />
+    );
   };
 
   return (
-    <Sheet title="Teams">
+    <Sheet title="Rennen einstellen">
       <SectionTitle detail={`${setup.teams[0].players.length} von 3`}>Wer ist in Team A?</SectionTitle>
       <Card>
         <PlayerPicker selected={setup.teams[0].players} onToggle={togglePlayer} />
       </Card>
-      <Footnote>Alle anderen sind in Team B. Die Routen sind für beide Teams fest eingebaut und bleiben geheim.</Footnote>
+      <Footnote>Alle anderen sind in Team B.</Footnote>
 
       {setup.teams.map((t, i) => (
         <View key={i}>
-          <SectionTitle>{TEAM_LABELS[i]}</SectionTitle>
+          <SectionTitle>{race.TEAM_LABELS[i]}</SectionTitle>
           <TextInput
-            accessibilityLabel={`Name von ${TEAM_LABELS[i]}`}
+            accessibilityLabel={`Name von ${race.TEAM_LABELS[i]}`}
             autoCorrect={false}
             maxLength={24}
             onChangeText={(name) => team(i, { name })}
@@ -69,23 +112,65 @@ export default function RaceSetupScreen() {
         </View>
       ))}
 
+      <SectionTitle>Route</SectionTitle>
+      <Segments options={['Standard', 'Eigene Orte']} value={course.own ? 1 : 0} onChange={(i) => setCourse({ own: i === 1 })} />
+      {course.own ? (
+        <Card style={{ marginTop: 12 }}>
+          <Row
+            title="Orte auf der Karte wählen"
+            subtitle={`${total - missing} von ${total} Orten gesetzt`}
+            leading={<Symbol name={missing ? 'mappin.circle.fill' : 'checkmark.circle.fill'} size={26} color={theme.thread} />}
+            chevron
+            onPress={() => router.push({ pathname: '/race-course', params: { race: id } })}
+          />
+        </Card>
+      ) : (
+        <Footnote>Die eingebaute Route mit 3 Stationen je Team. Welche Orte das sind, bleibt bis zum Rennen geheim.</Footnote>
+      )}
+
+      <SectionTitle>Zeiten</SectionTitle>
+      <Card>
+        {stepper('Pause je Station', course.pause, race.MIN_PAUSE_MS, race.MAX_PAUSE_MS, (pause) => setCourse({ pause }))}
+        {race.TEAM_LABELS.map((label, i) => (
+          <View key={label}>
+            {stepper(`Startwert ${label}`, course.offsets[i], -race.MAX_OFFSET_MS, race.MAX_OFFSET_MS, (value) =>
+              setCourse({ offsets: course.offsets.map((o, n) => (n === i ? value : o)) as race.Course['offsets'] }),
+            )}
+          </View>
+        ))}
+      </Card>
+      <Footnote>Beginnt eine Uhr im Minus, hat das Team einen Vorteil, etwa weil sein Weg länger ist.</Footnote>
+      {!race.isStandardCourse(setup) && (
+        <Button
+          label="Standard wiederherstellen"
+          kind="secondary"
+          style={{ marginTop: 12 }}
+          onPress={() => {
+            const { offsets, pause } = race.standardCourse();
+            // Eigene Orte bleiben gemerkt, falls ihr sie doch noch wollt.
+            setCourse({ own: false, offsets, pause });
+          }}
+        />
+      )}
+
       <SectionTitle>Zweites Handy</SectionTitle>
-      <Footnote>Schickt die Teams ans andere Handy und fügt den Text dort hier ein. So müsst ihr nichts doppelt eingeben.</Footnote>
+      <Footnote>Schickt alles ans andere Handy und fügt den Text dort hier ein. So spielen beide mit denselben Teams, Orten und Zeiten.</Footnote>
       <Button
-        label="Teams teilen"
+        label="Einstellungen teilen"
         kind="secondary"
+        disabled={missing > 0}
         style={{ marginTop: 12 }}
-        onPress={() => void Share.share({ message: JSON.stringify({ ...setup, names: state.names }) }).catch(() => undefined)}
+        onPress={() => void Share.share({ message: race.shareText(setup, state.names, state.colors) }).catch(() => undefined)}
       />
       <TextInput
-        accessibilityLabel="Erhaltene Teams einfügen"
+        accessibilityLabel="Erhaltene Einstellungen einfügen"
         autoCapitalize="none"
         autoCorrect={false}
         multiline
         onChangeText={setPasted}
         placeholder="Erhaltenen Text hier einfügen"
         placeholderTextColor={theme.secondary}
-        style={[input, { minHeight: 84, marginTop: 12, paddingTop: 14 }]}
+        style={[input, { minHeight: 84, maxHeight: 160, marginTop: 12, paddingTop: 14 }]}
         value={pasted}
       />
       {pasted.trim() !== '' && <Button label="Übernehmen" style={{ marginTop: 10 }} onPress={load} />}
@@ -96,4 +181,7 @@ export default function RaceSetupScreen() {
 
 const styles = StyleSheet.create({
   input: { minHeight: 52, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 16 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  step: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  value: { minWidth: 62, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

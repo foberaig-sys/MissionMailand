@@ -32,7 +32,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#ECE9E2;-webkit-user-s
 .pin i{width:16px;height:16px;margin-top:4px;border-radius:50%;border:4px solid #fff;box-shadow:0 1px 5px #0006;transform:translateY(12px)}
 .pin.target span,.pin.target i{background:#C4261D;color:#fff}
 .pin.start span,.pin.start i{background:#F7C51E;color:#1D1608}
-.pin.done span,.pin.done i{background:#1D1608;color:#fff}`;
+.pin.done span,.pin.done i{background:#1D1608;color:#fff}
+.pin svg{width:46px;height:46px;overflow:visible;filter:drop-shadow(0 1px 3px #0006);transform:translateY(3px)}
+/* Der Mast steht auf dem Ort, nicht die Mitte der Flagge. */
+.pin.finish svg{transform:translate(14px,3px)}
+.pin.finish span{background:#C4261D;color:#fff;margin-bottom:2px}
+.pin.active span,.pin.active i{background:#C4261D;color:#fff}
+.pin.active svg,.pin.active span{animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{to{scale:1.12}}
+@media (prefers-reduced-motion:reduce){.pin.active *{animation:none!important}}`;
 
 const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">

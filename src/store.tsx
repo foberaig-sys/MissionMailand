@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { castVote, restartBallot, submitWord } from './game/ballot';
 import * as game from './game/game';
 import type { Appearance, GameState, Language, StepResult } from './game/game';
-import { completeStep, countViolation, resumeChallenge, setPlan, skipChallenge, undoStep, type Kind, type Plan, type Step } from './game/plan';
+import { completeStep, countViolation, resumeChallenge, setPlan, skipChallenge, undoStep, type Plan, type Slot, type Step } from './game/plan';
 
 const KEY = 'mission-mailand-1';
 
@@ -14,22 +14,27 @@ type Store = {
   /** Speichern ist fehlgeschlagen: Stand nur im Arbeitsspeicher. */
   saveFailed: boolean;
   setName: (player: number, name: string) => void;
+  /** Wählt eine Farbe, die noch niemand hat. */
+  setColor: (player: number, id: string) => void;
+  /** Übernimmt alle Farben vom anderen Handy. */
+  setColors: (colors: string[]) => void;
   addEntry: (player: number, event: string, day: number) => void;
   removeEntry: (id: string) => void;
   completeStep: (step: Step, result: StepResult) => void;
   undoStep: (id: string) => void;
   /** Das ganze Team überspringt eine Challenge oder nimmt sie doch wieder auf. */
-  skipChallenge: (day: number, kind: Kind) => void;
-  resumeChallenge: (day: number, kind: Kind) => void;
+  skipChallenge: (day: number, slot: Slot) => void;
+  resumeChallenge: (day: number, slot: Slot) => void;
   setPlan: (plan: Plan) => void;
   setLanguage: (language: Language) => void;
   setAppearance: (appearance: Appearance) => void;
-  submitWord: (day: number, player: number, word: string) => void;
-  castVote: (day: number, player: number, choice: number) => void;
-  restartBallot: (day: number) => void;
-  countViolation: (day: number, player: number, by: number) => void;
+  submitWord: (day: number, slot: Slot, player: number, word: string) => void;
+  castVote: (day: number, slot: Slot, player: number, choice: number) => void;
+  restartBallot: (day: number, slot: Slot) => void;
+  /** `key` wie in `slotKey`. */
+  countViolation: (key: string, player: number, by: number) => void;
   toggleQuest: (id: string) => void;
-  swap: (player: number, day: number) => void;
+  swap: (player: number, key: string) => void;
   setPin: (player: number, pin: string) => void;
   /** Prüft die PIN und zählt Fehlversuche mit. */
   checkPin: (player: number, pin: string) => boolean;
@@ -95,6 +100,8 @@ export function GameProvider({ children }: PropsWithChildren) {
       saveFailed,
       setName: (player, name) =>
         update((s) => ({ ...s, names: s.names.map((n, i) => (i === player ? name : n)) })),
+      setColor: (player, id) => update((s) => game.setColor(s, player, id)),
+      setColors: (colors) => update((s) => ({ ...s, colors: game.parseColors(colors) })),
       addEntry: (player, event, day) =>
         update((s) => ({
           ...s,
@@ -102,27 +109,27 @@ export function GameProvider({ children }: PropsWithChildren) {
         })),
       removeEntry: (id) => update((s) => ({ ...s, log: s.log.filter((x) => x.id !== id) })),
       completeStep: (step, result) => update((s) => completeStep(s, step, result)),
-      skipChallenge: (day, kind) => update((s) => skipChallenge(s, day, kind)),
-      resumeChallenge: (day, kind) => update((s) => resumeChallenge(s, day, kind)),
+      skipChallenge: (day, slot) => update((s) => skipChallenge(s, day, slot)),
+      resumeChallenge: (day, slot) => update((s) => resumeChallenge(s, day, slot)),
       setPlan: (plan) => update((s) => setPlan(s, plan)),
       setLanguage: (language) => update((s) => ({ ...s, language })),
       setAppearance: (appearance) => update((s) => ({ ...s, appearance })),
       // Das Los außerhalb ziehen: `update` darf React mehrfach ausführen.
-      submitWord: (day, player, word) => {
+      submitWord: (day, slot, player, word) => {
         const random = Math.random();
-        update((s) => submitWord(s, day, player, word, random));
+        update((s) => submitWord(s, day, player, word, random, slot));
       },
-      castVote: (day, player, choice) => {
+      castVote: (day, slot, player, choice) => {
         const random = Math.random();
-        update((s) => castVote(s, day, player, choice, random));
+        update((s) => castVote(s, day, player, choice, random, slot));
       },
-      restartBallot: (day) => update((s) => restartBallot(s, day)),
-      countViolation: (day, player, by) => update((s) => countViolation(s, day, player, by)),
+      restartBallot: (day, slot) => update((s) => restartBallot(s, day, slot)),
+      countViolation: (key, player, by) => update((s) => countViolation(s, key, player, by)),
       toggleQuest: (id) =>
         update((s) => ({ ...s, side: s.side.includes(id) ? s.side.filter((x) => x !== id) : [...s.side, id] })),
       undoStep: (id) => update((s) => undoStep(s, id)),
-      swap: (player, day) =>
-        update((s) => (s.swaps[player] === undefined ? { ...s, swaps: { ...s.swaps, [player]: day } } : s)),
+      swap: (player, key) =>
+        update((s) => (s.swaps[player] === undefined ? { ...s, swaps: { ...s.swaps, [player]: key } } : s)),
       setPin: (player, pin) => update((s) => game.setPin(s, player, pin)),
       checkPin: (player, pin) => {
         const now = Date.now();

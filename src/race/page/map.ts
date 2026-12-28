@@ -1,6 +1,7 @@
 // Läuft in der Kartenseite (WebView): interaktive Karte mit Weg, Zielen und Standort.
 import type { Map as MapLibre, Marker as MapMarker, StyleSpecification } from 'maplibre-gl';
 
+import { ART_SIZE, FINISH_FLAG, START_ARCH, type Art } from '../art';
 import type { Coord, Segment } from '../race';
 import type { FromPage, Marker, ToPage } from './messages';
 import { makeVideo } from './video';
@@ -42,6 +43,7 @@ let map: MapLibre;
 let following = false;
 /** Ausschnitt zeigt alles und wird bei Größenänderungen nachgezogen, bis jemand die Karte bewegt. */
 let fitted = false;
+let picking = false;
 let state: Extract<ToPage, { type: 'show' }> = { type: 'show', markers: [], route: [], me: null };
 let shown: { key: string; marker: MapMarker }[] = [];
 
@@ -76,9 +78,23 @@ function addLayers() {
   map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': '#0A7AFF', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 }
 
-function markerElement({ label, tone }: Marker) {
+const artSvg = ({ shapes, text }: Art) =>
+  `<svg viewBox="-2 0 ${ART_SIZE + 4} ${ART_SIZE}">${shapes.map(({ d, fill, outline }) => `<path d="${d}" fill="${fill}"${outline ? ' stroke="#fff" stroke-width="3" paint-order="stroke"' : ''}/>`).join('')}${
+    text ? `<text x="${text.x}" y="${text.y}" font-size="${text.size}" font-weight="800" fill="${text.fill}" text-anchor="middle">${text.value}</text>` : ''
+  }</svg>`;
+
+function markerElement({ label, tone, active }: Marker) {
   const element = document.createElement('div');
-  element.className = `pin ${tone}`;
+  element.className = `pin ${tone}${active ? ' active' : ''}`;
+  if (tone === 'start' || tone === 'finish') {
+    element.innerHTML = artSvg(tone === 'start' ? START_ARCH : FINISH_FLAG);
+    if (label) {
+      const name = document.createElement('span');
+      name.textContent = label;
+      element.prepend(name);
+    }
+    return element;
+  }
   const text = document.createElement('span');
   text.textContent = label;
   element.append(text, document.createElement('i'));
@@ -108,6 +124,21 @@ const follow = () => {
   if (state.me) map.easeTo({ center: state.me.coord, zoom: Math.max(map.getZoom(), 15), duration: 500 });
 };
 
+/** Name und genaue Lage des nächsten beschrifteten Orts unter dem Finger, sonst die Stelle selbst. */
+function placeAt(point: { x: number; y: number }, coord: Coord): { coord: Coord; name: string } {
+  const reach = 22;
+  const near = map
+    .queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]])
+    .filter((f) => f.sourceLayer === 'poi' && f.geometry.type === 'Point' && (f.properties.name || f.properties['name:latin']))
+    .map((f) => {
+      const at = (f.geometry as unknown as { coordinates: Coord }).coordinates;
+      const p = map.project(at);
+      return { coord: at, name: String(f.properties['name:latin'] || f.properties.name), far: Math.hypot(p.x - point.x, p.y - point.y) };
+    })
+    .sort((a, b) => a.far - b.far)[0];
+  return near ? { coord: near.coord, name: near.name } : { coord, name: '' };
+}
+
 function receive(message: ToPage) {
   switch (message.type) {
     case 'show':
@@ -125,6 +156,18 @@ function receive(message: ToPage) {
       following = true;
       fitted = false;
       follow();
+      break;
+    case 'pick':
+      picking = true;
+      // Ohne eigene Orte erst einmal die Innenstadt zeigen.
+      if (state.markers.length < 2) {
+        fitted = false;
+        map.jumpTo({ zoom: 13.5 });
+      }
+      break;
+    case 'show-place':
+      fitted = false;
+      map.easeTo({ center: message.coord, zoom: Math.max(map.getZoom(), 15), duration: 500 });
       break;
     case 'video':
       makeVideo(message.data).catch((error: unknown) => post({ type: 'error', message: error instanceof Error ? error.message : String(error) }));
@@ -156,6 +199,9 @@ try {
   });
   map.on('zoomstart', (e) => {
     if (e.originalEvent) fitted = false;
+  });
+  map.on('click', (e) => {
+    if (picking) post({ type: 'picked', ...placeAt(e.point, e.lngLat.toArray() as Coord) });
   });
   map.on('resize', () => {
     if (fitted) fit();
