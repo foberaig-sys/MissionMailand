@@ -13,6 +13,9 @@ const GAP = 12;
 /** So weit schaut die nächste Karte ins Bild, damit man das Wischen erkennt. */
 const PEEK = 18;
 
+/** Babyblau mit schwarzer Schrift, in heller und dunkler Ansicht gleich. */
+const CARD = { color: '#A9D6F5', on: '#000000' };
+
 /** Eine Sidequest: ihre Fragen als große Karteikarten zum Durchwischen und Herzeigen. */
 export default function QuestScreen() {
   const { state, toggleQuest, setLanguage } = useGame();
@@ -72,17 +75,17 @@ export default function QuestScreen() {
         style={styles.deck}
         contentContainerStyle={{ paddingHorizontal: GUTTER + PEEK, gap: GAP }}>
         {quests.map((q, i) => (
-          <View key={q.id} accessible style={[styles.card, { width, minHeight: height, backgroundColor: theme.accent }]}>
+          <View key={q.id} accessible style={[styles.card, { width, minHeight: height, backgroundColor: CARD.color }]}>
             <View style={styles.top}>
-              <Text style={[type.subhead, { color: theme.onAccent, fontWeight: '600' }]}>
+              <Text style={[type.subhead, { color: CARD.on, fontWeight: '600' }]}>
                 {i + 1} von {quests.length}
               </Text>
-              {state.side.includes(q.id) && <Symbol name="checkmark.circle.fill" size={26} color={theme.onAccent} />}
+              {state.side.includes(q.id) && <Symbol name="checkmark.circle.fill" size={26} color={CARD.on} />}
             </View>
-            <Text accessibilityLanguage={language} maxFontSizeMultiplier={1.3} style={[type.largeTitle, styles.question, { color: theme.onAccent }]}>
+            <Text accessibilityLanguage={language} maxFontSizeMultiplier={1.3} style={[type.largeTitle, styles.question, { color: CARD.on }]}>
               {q[language]}
             </Text>
-            <Text maxFontSizeMultiplier={1.3} style={[type.headline, { color: theme.onAccent }]}>
+            <Text maxFontSizeMultiplier={1.3} style={[type.headline, { color: CARD.on }]}>
               {q.text}
             </Text>
           </View>
