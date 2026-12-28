@@ -23,6 +23,7 @@ import {
   type ScoreEvent,
   type Slot,
 } from './content';
+import { DEFAULT_THEMES, ideaOf, isTheme, parseThemes, THEME_MISSIONS, themeFor, type IdeaTopic, type ThemeId, type ThemeSetting } from './themes';
 
 export const PLAYER_COUNT = 6;
 export const PIN_LENGTH = 4;
@@ -80,6 +81,12 @@ export type GameState = {
   ballots: Record<string, Ballot>;
   /** Kennungen erledigter Sidequests. */
   side: string[];
+  /** Wer die Themen bestimmt und welche gelten. */
+  themes: ThemeSetting;
+  /** `pickKey` → Thema einer gezogenen Mission. Steht ab dem ersten Ansehen fest, auch wenn sich die Einstellung ändert. */
+  picked: Record<string, ThemeId>;
+  /** Gewähltes Objekt für Paranoia und gewählte Siegerehrung (`ideaId`). */
+  ideas: Partial<Record<IdeaTopic, string>>;
 };
 
 export const emptyState = (): GameState => ({
@@ -98,10 +105,13 @@ export const emptyState = (): GameState => ({
   words: {},
   ballots: {},
   side: [],
+  themes: DEFAULT_THEMES,
+  picked: {},
+  ideas: {},
 });
 
-/** Startet das echte Spiel: Namen, Farben, roter Faden, Sprache und Ansicht bleiben aus dem Test erhalten. */
-export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, colors: state.colors, plan: state.plan, language: state.language, appearance: state.appearance });
+/** Startet das echte Spiel: Namen, Farben, roter Faden, Themen, Objekt, Sprache und Ansicht bleiben aus dem Test erhalten. */
+export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, colors: state.colors, plan: state.plan, language: state.language, appearance: state.appearance, themes: state.themes, ideas: state.ideas });
 
 export const gameHasStarted = (now: Date) => now >= GAME_START;
 
@@ -143,7 +153,7 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, colors, plan, language, appearance, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
+  const { phase, names, colors, plan, language, appearance, log, swaps, pins, pinFails, pinResets, done, words, ballots, side, themes, picked, ideas } = data as Record<string, unknown>;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
@@ -202,6 +212,19 @@ export function parseState(raw: string | null, now: Date): GameState {
       // Stimmen zählen nur, wenn alle Wörter da sind.
       const votes = state.names.map((_, i) => (!written.includes(null) && isIndex(entry.votes[i], PLAYER_COUNT) ? entry.votes[i] : null));
       state.ballots[day] = { words: written, votes };
+    }
+  }
+  state.themes = parseThemes(themes);
+  if (typeof picked === 'object' && picked !== null) {
+    for (const [key, theme] of Object.entries(picked)) {
+      const [slot, player] = key.split('/');
+      if (isSlotKey(slot) && isIndex(Number(player ?? NaN), PLAYER_COUNT) && isTheme(theme)) state.picked[key] = theme;
+    }
+  }
+  if (typeof ideas === 'object' && ideas !== null) {
+    for (const topic of ['object', 'final'] as const) {
+      const id = (ideas as Record<string, unknown>)[topic];
+      if (typeof id === 'string' && ideaOf(topic, id)) state.ideas[topic] = id;
     }
   }
   if (Array.isArray(side)) state.side = side.filter((x) => typeof x === 'string');
@@ -270,6 +293,17 @@ export const isOpen = (state: GameState, day: number, now: Date) => state.phase 
 /** Letzter bereits geöffneter Tag; vor der Reise der erste. */
 export const currentDay = (now: Date) => DAYS.reduce((found, _, i) => (dayReached(i, now) ? i : found), 0);
 
+/** Schlüssel der Mission einer Person: „1/3“ oder „1~2/3“. */
+export const pickKey = (player: number, day: number, slot: Slot) => `${slotKey(day, slot)}/${player}`;
+/** Legt das Thema einer Mission fest. Ein festgelegtes bleibt, damit niemand mehrere Missionen ansieht. */
+export const pickTheme = (state: GameState, player: number, day: number, slot: Slot, theme: ThemeId): GameState => {
+  const key = pickKey(player, day, slot);
+  return state.picked[key] ? state : { ...state, picked: { ...state.picked, [key]: theme } };
+};
+/** Thema der Mission. undefined = die Person muss es erst wählen. */
+export const missionTheme = (state: GameState, player: number, day: number, slot: Slot = 'mission'): ThemeId | undefined =>
+  state.picked[pickKey(player, day, slot)] ?? themeFor(state.themes, 'mission');
+
 export type Mission = { text: string; points: number; swapped: boolean };
 
 /** Über die ersten drei Tage je eine leichte, mittlere und schwere Mission, am letzten Tag noch eine leichte. */
@@ -279,16 +313,21 @@ export function missionFor(state: GameState, player: number, day: number, slot: 
     return { text: test ? TEST_REPLACEMENT : REPLACEMENTS[player], points: 1, swapped: true };
   }
   const round = Number(slot.split('~')[1] ?? 1);
+  const theme = missionTheme(state, player, day, slot) ?? 'mix';
+  const themed = theme === 'mix' ? undefined : THEME_MISSIONS[theme];
   if (round > 1) {
     // Weitere Runden am selben Tag: zuerst je Tag sechs neue, ab der dritten Runde um je einen Platz verschoben.
-    const text = EXTRA_MISSIONS[(day * PLAYER_COUNT + ((player + round - 2) % PLAYER_COUNT)) % EXTRA_MISSIONS.length];
+    const text = themed
+      ? themed.easy[2 * PLAYER_COUNT + ((player + day + round - 2) % PLAYER_COUNT)]
+      : EXTRA_MISSIONS[(day * PLAYER_COUNT + ((player + round - 2) % PLAYER_COUNT)) % EXTRA_MISSIONS.length];
     return { text: test ? TEST_MISSIONS[0] : text, points: 1, swapped: false };
   }
   if (day === DAYS.length - 1) {
-    return { text: test ? TEST_MISSIONS[0] : LAST_DAY_MISSIONS[player], points: 1, swapped: false };
+    return { text: test ? TEST_MISSIONS[0] : (themed?.easy[PLAYER_COUNT + player] ?? LAST_DAY_MISSIONS[player]), points: 1, swapped: false };
   }
   const level = (player + day) % 3;
-  return { text: test ? TEST_MISSIONS[level] : MISSIONS[level][player], points: level === 2 ? 2 : 1, swapped: false };
+  const pool = themed ? [themed.easy, themed.medium, themed.hard] : MISSIONS;
+  return { text: test ? TEST_MISSIONS[level] : pool[level][player], points: level === 2 ? 2 : 1, swapped: false };
 }
 
 export type CategoryScore = { id: CategoryId; name: string; points: number; capped: boolean };

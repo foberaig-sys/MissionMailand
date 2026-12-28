@@ -82,7 +82,7 @@ Apple den ersten Build, das kann Tage dauern.
 - Die Missionen hängen am Platz (Person 1 bis 6), nicht am Namen.
 - Die Startseite „Fortschritt“ zeigt oben die aktuelle Quest und darunter alle Challenges. Bis 12 Uhr kommen zuerst offene Schritte vom Vorabend dran.
 - **Testmodus:** Bis zum 30.12. um Mitternacht sind alle Tage offen und zeigen Testmissionen. Dann startet das
-  echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Namen, Farben und roter Faden bleiben.
+  echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Namen, Farben, Themen und roter Faden bleiben.
 - **PIN:** Beim ersten Öffnen legt jede Person 4 Ziffern fest. Nach 5 falschen Versuchen ist der Platz 1 Minute
   gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Einstellungen“. Eine PIN gilt nur auf dem Handy, auf dem sie
   festgelegt wurde.
@@ -129,7 +129,9 @@ npm run typecheck  # TypeScript
 | `src/game/content.ts` | Missionen, Reisetage, Punkte, Regeln, Standard für den roten Faden (`DEFAULT_PLAN`) |
 | `src/game/plan.ts` | Ablauf: Schritte eines Tages, Überspringen, roten Faden ändern, Anleitung |
 | `src/game/ballot.ts` | Auslosung des Tabuworts: schreiben, abstimmen, Los |
-| `src/game/sidequests.ts` | Fragen der Sidequests (Deutsch, Italienisch, Englisch) |
+| `src/game/themes.ts` | Themen: Missionen, Tabuwörter, Objekte, Führungen und Siegerehrungen je Thema |
+| `src/game/sidequests.ts` | Fragen der Sidequests je Thema (Deutsch, Italienisch, Englisch) |
+| `src/ui/Intro.tsx` | Startbildschirm mit Fingerabdruck |
 | `src/race/race.ts` | Regeln, Uhr und Weg von „The Race“ (reine Funktionen) |
 | `src/race/routes.ts` | Standardroute und Startwert der Uhr |
 | `src/race/art.ts` | Startbogen und Zielflagge für Karte, Video und App |
@@ -139,7 +141,7 @@ npm run typecheck  # TypeScript
 | `src/store.tsx` | Zustand und Speichern |
 | `src/app/` | Bildschirme (Expo Router) |
 | `src/ui/` | Farben, Textstile, Bausteine, roter Faden |
-| `scripts/make-icon.js` | erzeugt Icon und Startbild |
+| `scripts/make-icon.js` | erzeugt Icon und Startbild: `node --import tsx scripts/make-icon.js` |
 
 `react-native-worklets`, `-reanimated` und `-gesture-handler` nutzt die App nicht selbst. Expo Router zieht sie
 mit; sie stehen in `package.json`, damit npm die zu Expo SDK 58 passenden Versionen installiert.

@@ -8,6 +8,7 @@ import { colorOf, isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type
 import { CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, mostViolations, partSteps, slotWhen, stepPosition, stepsOf, stepTitle, stepWhen, type Part, type Step } from '../game/plan';
 import { teamName } from '../race/race';
 import { setupOf, useRace } from '../race/store';
+import { ideaOf } from '../game/themes';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
 import { confirm } from '../ui/confirm';
@@ -116,6 +117,17 @@ export default function ChallengeScreen() {
 
       {open && !skipped && kind === 'race' && (
         <Button label="The Race öffnen" style={{ marginTop: 18 }} onPress={openRace} />
+      )}
+      {(kind === 'object' || kind === 'final') && (
+        <Card style={{ marginTop: 18 }}>
+          <Row
+            title={ideaOf(kind, state.ideas[kind])?.title ?? (kind === 'object' ? 'Objekt aussuchen' : 'Siegerehrung aussuchen')}
+            subtitle={ideaOf(kind, state.ideas[kind])?.text ?? 'Vorschläge nach Themen'}
+            leading={<Symbol name="lightbulb.fill" size={22} color={theme.accent} />}
+            chevron
+            onPress={() => router.push({ pathname: '/ideas', params: { topic: kind } })}
+          />
+        </Card>
       )}
       {open && kind === 'word' && <Tally id={slotKey(day, slot)} />}
       {open && skipped ? (

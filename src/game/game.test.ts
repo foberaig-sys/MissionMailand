@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 import { COLORS, DAYS, EVENTS, EXTRA_MISSIONS, LAST_DAY_MISSIONS, MISSIONS, REPLACEMENTS, TEST_MISSIONS, TEST_REPLACEMENT, DEFAULT_PLAN } from './content';
 import { castVote, playerOf, submitWord } from './ballot';
+import { questsFor, SIDEQUESTS } from './sidequests';
+import * as themes from './themes';
 import * as game from './game';
 import * as plan from './plan';
 
@@ -107,6 +109,9 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
     words: { 1: { word: 'super', counts: [0, 1, 0, 0, 0, 2], origin: { by: 'votes', count: 2, lot: true } }, '1~2': { word: 'x', counts: [0, 0, 0, 0, 0, 0] } },
     ballots: { 3: { words: ['a', 'b', 'c', 'd', 'e', 'f'], votes: [1, 0, null, null, null, null] } },
     side: ['who-late'],
+    themes: { mode: 'challenge', trip: 'food', each: { word: 'party', who: 'show' } },
+    picked: { '0/3': 'italy', '1~2/0': 'mix' },
+    ideas: { object: 'food/2' },
   };
   assert.deepEqual(game.parseState(JSON.stringify(state), before), state);
   assert.deepEqual(game.parseState(null, before), game.emptyState());
@@ -126,6 +131,9 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
     words: { 9: { word: 'x' }, 1: null },
     ballots: { 9: { words: [], votes: [] }, 1: null, 3: { words: 'x' } },
     side: [3],
+    themes: { mode: 'x', trip: 'y', each: { word: 'z', foo: 'food' } },
+    picked: { '9/0': 'food', '1/9': 'food', '1/1': 'x', '1': 'food' },
+    ideas: { object: 'food/99', final: 3 },
   };
   assert.deepEqual(game.parseState(JSON.stringify(broken), before), game.emptyState());
 });
@@ -382,4 +390,53 @@ test('Die Farbe der Quest folgt dem, der das Handy braucht, auch beim Tabu', () 
   }
   assert.equal(playerOf(state, start), 0, 'die Abstimmung beginnt wieder vorn');
   assert.equal(playerOf(castVote(state, 1, 0, 3, 0), start), 1);
+});
+
+const withThemes = (setting: Partial<themes.ThemeSetting>): game.GameState => ({ ...real(), themes: { ...themes.DEFAULT_THEMES, ...setting } });
+
+test('Themen: jedes hat genug Missionen, keine kommt doppelt vor', () => {
+  const all = [...MISSIONS.flat(), ...REPLACEMENTS, ...LAST_DAY_MISSIONS, ...EXTRA_MISSIONS];
+  for (const { id } of themes.THEMES) {
+    const state = withThemes({ trip: id });
+    const texts = DAYS.flatMap((_, day) => Array.from({ length: 6 }, (_, p) => game.missionFor(state, p, day).text));
+    assert.ok(texts.every(Boolean));
+    assert.equal(new Set(texts).size, 24, id);
+    const extra = Array.from({ length: 6 }, (_, p) => game.missionFor(state, p, 1, 'mission~2').text);
+    assert.equal(new Set([...texts, ...extra]).size, 30, id);
+    if (id === 'mix') continue;
+    const { easy, medium, hard } = themes.THEME_MISSIONS[id];
+    assert.deepEqual([easy.length, medium.length, hard.length], [18, 6, 6]);
+    all.push(...easy, ...medium, ...hard);
+  }
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('Themen: Vorschläge, Führungen und Fragen sind vollständig und eindeutig', () => {
+  for (const { id } of themes.THEMES) {
+    assert.equal(new Set(themes.WORDS[id]).size, 18, id);
+    const day = Array.from({ length: 6 }, (_, p) => themes.wordsFor(id, p, 3)).flat();
+    assert.equal(new Set(day).size, 18);
+    assert.equal(themes.IDEAS.object[id].length, 6);
+    assert.equal(themes.IDEAS.final[id].length, 3);
+    assert.equal(themes.TOURS[id].length, 6);
+  }
+  const quests = SIDEQUESTS.flatMap((g) => themes.THEMES.flatMap((t) => questsFor(g.id, t.id)));
+  assert.equal(new Set(quests.map((q) => q.id)).size, quests.length);
+  assert.equal(new Set(quests.map((q) => q.text)).size, quests.length);
+  assert.ok(quests.every((q) => q.text && q.it && q.en));
+});
+
+test('Themen: ganze Quest, je Challenge oder frei; gezogene Missionen behalten ihres', () => {
+  assert.equal(themes.themeFor({ mode: 'trip', trip: 'food', each: { word: 'show' } }, 'word'), 'food');
+  assert.equal(themes.themeFor({ mode: 'challenge', trip: 'food', each: { word: 'show' } }, 'word'), 'show');
+  assert.equal(themes.themeFor({ mode: 'challenge', trip: 'food', each: {} }, 'race'), 'mix');
+  assert.equal(themes.themeFor({ mode: 'player', trip: 'food', each: {} }, 'race'), undefined);
+  let state = withThemes({ mode: 'player' });
+  assert.equal(game.missionTheme(state, 0, 0), undefined);
+  state = game.pickTheme(state, 0, 0, 'mission', 'party');
+  state = game.pickTheme(state, 0, 0, 'mission', 'food');
+  assert.equal(game.missionTheme(state, 0, 0), 'party');
+  assert.equal(game.missionFor({ ...state, themes: { ...state.themes, mode: 'trip', trip: 'food' } }, 0, 0).text, themes.THEME_MISSIONS.party.easy[0]);
+  assert.equal(game.startGame(state).themes.mode, 'player');
+  assert.deepEqual(game.startGame(state).picked, {});
 });

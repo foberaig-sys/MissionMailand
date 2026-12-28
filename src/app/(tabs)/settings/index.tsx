@@ -7,6 +7,7 @@ import { Avatar } from '../../../ui/Avatar';
 import { Card, Footnote, Page, Row, SectionTitle, Segments } from '../../../ui/components';
 import { confirm } from '../../../ui/confirm';
 import { PlayerGrid } from '../../../ui/PlayerGrid';
+import { ThemeSettings } from '../../../ui/ThemeSettings';
 import { useTheme } from '../../../ui/theme';
 
 const APPEARANCES: { value: Appearance; label: string }[] = [
@@ -28,6 +29,8 @@ export default function SettingsScreen() {
         onPress={(player) => router.push({ pathname: '/settings/[id]', params: { id: player } })}
       />
       <Footnote>Tippt auf einen Avatar, um Name und Farbe zu ändern oder den Fortschritt zu sehen.</Footnote>
+
+      <ThemeSettings />
 
       <SectionTitle>Ansicht</SectionTitle>
       <Segments
@@ -61,7 +64,7 @@ export default function SettingsScreen() {
           onPress={() =>
             confirm(
               'Spiel zurücksetzen?',
-              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen, Farben, PINs und roter Faden bleiben.',
+              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen, Farben, PINs, Themen und roter Faden bleiben.',
               'Zurücksetzen',
               reset,
             )

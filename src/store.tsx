@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { castVote, restartBallot, submitWord } from './game/ballot';
 import * as game from './game/game';
 import type { Appearance, GameState, Language, StepResult } from './game/game';
+import { parseThemes, type IdeaTopic, type ThemeId, type ThemeSetting } from './game/themes';
 import { completeStep, countViolation, resumeChallenge, setPlan, skipChallenge, undoStep, type Plan, type Slot, type Step } from './game/plan';
 
 const KEY = 'mission-mailand-1';
@@ -28,6 +29,11 @@ type Store = {
   setPlan: (plan: Plan) => void;
   setLanguage: (language: Language) => void;
   setAppearance: (appearance: Appearance) => void;
+  setThemes: (themes: Partial<ThemeSetting>) => void;
+  /** Legt das Thema einer Mission beim ersten Ansehen fest. */
+  pickTheme: (player: number, day: number, slot: Slot, theme: ThemeId) => void;
+  /** Wählt einen Vorschlag. Ohne `id` wird die Auswahl aufgehoben. */
+  setIdea: (topic: IdeaTopic, id?: string) => void;
   submitWord: (day: number, slot: Slot, player: number, word: string) => void;
   castVote: (day: number, slot: Slot, player: number, choice: number) => void;
   restartBallot: (day: number, slot: Slot) => void;
@@ -114,6 +120,9 @@ export function GameProvider({ children }: PropsWithChildren) {
       setPlan: (plan) => update((s) => setPlan(s, plan)),
       setLanguage: (language) => update((s) => ({ ...s, language })),
       setAppearance: (appearance) => update((s) => ({ ...s, appearance })),
+      setThemes: (themes) => update((s) => ({ ...s, themes: parseThemes({ ...s.themes, ...themes }) })),
+      pickTheme: (player, day, slot, theme) => update((s) => game.pickTheme(s, player, day, slot, theme)),
+      setIdea: (topic, id) => update((s) => ({ ...s, ideas: { ...s.ideas, [topic]: id } })),
       // Das Los außerhalb ziehen: `update` darf React mehrfach ausführen.
       submitWord: (day, slot, player, word) => {
         const random = Math.random();
@@ -140,7 +149,7 @@ export function GameProvider({ children }: PropsWithChildren) {
         const now = Date.now();
         update((s) => game.forgetPin(s, player, now));
       },
-      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {}, words: {}, ballots: {}, side: [] })),
+      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {}, words: {}, ballots: {}, side: [], picked: {} })),
     };
   }, [state, saveFailed]);
 

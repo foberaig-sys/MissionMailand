@@ -15,7 +15,7 @@ const STEP_MS = 30_000;
 
 /** Einstellungen eines Rennens: Teams, Route und Zeiten. */
 export default function RaceSetupScreen() {
-  const { state, setName, setColors } = useGame();
+  const { state, setName, setColors, setThemes } = useGame();
   const { race: id = '1/race' } = useLocalSearchParams<{ race?: string }>();
   const setup = setupOf(useRace(), id);
   const theme = useTheme();
@@ -46,10 +46,11 @@ export default function RaceSetupScreen() {
       setMessage('Das sind keine gültigen Einstellungen. Kopiert den ganzen Text aus der Nachricht.');
       return;
     }
-    const { colors, ...rest } = next;
+    const { colors, themes, ...rest } = next;
     change(rest);
     next.names?.forEach((name, i) => name.trim() && !state.names[i].trim() && setName(i, name));
     if (colors) setColors(colors);
+    if (themes) setThemes(themes);
     haptic.success();
     setPasted('');
     setMessage('Übernommen. Beide Handys haben jetzt dieselben Teams, dieselbe Route und dieselben Zeiten.');
@@ -160,7 +161,7 @@ export default function RaceSetupScreen() {
         kind="secondary"
         disabled={missing > 0}
         style={{ marginTop: 12 }}
-        onPress={() => void Share.share({ message: race.shareText(setup, state.names, state.colors) }).catch(() => undefined)}
+        onPress={() => void Share.share({ message: race.shareText(setup, state.names, state.colors, state.themes) }).catch(() => undefined)}
       />
       <TextInput
         accessibilityLabel="Erhaltene Einstellungen einfügen"

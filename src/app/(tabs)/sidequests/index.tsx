@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { SIDEQUESTS } from '../../../game/sidequests';
+import { questsFor, SIDEQUESTS } from '../../../game/sidequests';
+import { themeFor, themeInfo, THEMES } from '../../../game/themes';
 import { useGame } from '../../../store';
 import { Footnote, Page } from '../../../ui/components';
 import { Symbol } from '../../../ui/Symbol';
@@ -15,12 +16,15 @@ export default function SidequestsScreen() {
     <Page title="Sidequests">
       <View style={{ gap: 12 }}>
         {SIDEQUESTS.map((group) => {
-          const done = group.quests.filter((q) => state.side.includes(q.id)).length;
+          // Wählt jeder selbst, zählen alle Themen zusammen.
+          const fixed = themeFor(state.themes, group.id);
+          const quests = fixed ? questsFor(group.id, fixed) : THEMES.flatMap((t) => questsFor(group.id, t.id));
+          const done = quests.filter((q) => state.side.includes(q.id)).length;
           return (
             <Pressable
               key={group.id}
               accessibilityRole="button"
-              accessibilityLabel={`${group.title}, ${done} von ${group.quests.length} erledigt`}
+              accessibilityLabel={`${group.title}, ${done} von ${quests.length} erledigt`}
               onPress={() => router.push({ pathname: '/quest', params: { id: group.id } })}
               style={({ pressed }) => [styles.card, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
               <View style={[styles.icon, { backgroundColor: theme.accent }]}>
@@ -29,7 +33,7 @@ export default function SidequestsScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.title2, { color: theme.text }]}>{group.title}</Text>
                 <Text style={[type.subhead, { color: theme.secondary }]}>
-                  {done} von {group.quests.length} erledigt
+                  {done} von {quests.length} erledigt{fixed && fixed !== 'mix' ? ` · ${themeInfo(fixed).title}` : ''}
                 </Text>
               </View>
               <Symbol name="chevron.right" size={15} color={theme.secondary} />

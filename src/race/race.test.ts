@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { DEFAULT_THEMES } from '../game/themes';
 import * as race from './race';
 import { ROUTES, TEST_ROUTE } from './routes';
 
@@ -170,10 +171,10 @@ test('Anzahl der Stationen: Personen führen gleich oft, Fehlendes verhindert de
 
 test('Geteilt wird die eigene Route unleserlich, die Standardroute gar nicht', () => {
   const names = ['Älex', 'B', '', '', '', ''];
-  const text = race.shareText({ ...setup, course: own }, names, ['red']);
+  const text = race.shareText({ ...setup, course: own }, names, ['red'], DEFAULT_THEMES);
   assert.ok(!text.includes('A1') && !text.includes('Bar'));
-  assert.deepEqual(race.parseSetup(text), { ...setup, names, colors: ['red'], course: own });
-  assert.equal(JSON.parse(race.shareText({ ...setup, course: race.standardCourse() }, names, [])).course, undefined);
+  assert.deepEqual(race.parseSetup(text), { ...setup, names, colors: ['red'], themes: DEFAULT_THEMES, course: own });
+  assert.equal(JSON.parse(race.shareText({ ...setup, course: race.standardCourse() }, names, [], DEFAULT_THEMES)).course, undefined);
   assert.equal(race.parseSetup(JSON.stringify({ ...setup, course: { own: true, stops: 'x' } }))!.course, undefined);
   const odd = race.parseSetup(JSON.stringify({ ...setup, course: { own: true, stops: [[{ lat: 'x' }], []], pause: 5, offsets: [9e9] } }))!.course!;
   assert.deepEqual([odd.stops, odd.pause, odd.offsets], [[[null], [null]], race.MIN_PAUSE_MS, [race.MAX_OFFSET_MS, -2 * min]]);

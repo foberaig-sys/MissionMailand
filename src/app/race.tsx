@@ -14,6 +14,7 @@ import type { Marker, VideoData } from '../race/page/messages';
 import * as race from '../race/race';
 import { raceActions, raceIdOf, setupOf, useRace, useSimulation } from '../race/store';
 import { hasVideo, saveVideo, shareVideo } from '../race/videoFile';
+import { themeFor, TOURS, type ThemeId } from '../game/themes';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
 import { faceFor } from '../ui/avatars';
@@ -23,6 +24,7 @@ import { confirm } from '../ui/confirm';
 import { haptic } from '../ui/haptics';
 import { RaceArt } from '../ui/RaceArt';
 import { Symbol } from '../ui/Symbol';
+import { ThemeStrip } from '../ui/ThemePicker';
 import { type, useTheme } from '../ui/theme';
 
 /** Uhrzeit für laufende Anzeigen. Gerechnet wird immer mit gespeicherten Zeitpunkten. */
@@ -340,11 +342,12 @@ function Game({ run }: { run: race.Run }) {
         {stage.kind === 'guide' && (
           <View style={[styles.cover, { backgroundColor: '#000000B0' }]}>
             <View accessibilityViewIsModal style={[styles.window, { backgroundColor: theme.card }]}>
-              <Avatar player={run.guides[stage.index]} size={88} />
+              <Avatar player={run.guides[stage.index]} size={64} />
               <Text style={[type.title2, { color: theme.text, textAlign: 'center' }]}>
                 {name(run.guides[stage.index])} muss jetzt eine falsche Stadtführung aufnehmen!
               </Text>
               <Text style={[type.body, { color: theme.secondary, textAlign: 'center' }]}>{race.pauseMs(run) >= race.PAUSE_MS || run.simulated ? 'Mindestens 1 Minute' : `Ihr habt ${race.formatTime(race.pauseMs(run))} Zeit`}, mit der normalen Kamera.</Text>
+              {!stage.recorded && <TourIdea key={stage.index} seed={run.guides[stage.index] + stage.index} />}
               {stage.recorded ? (
                 <Text style={[type.headline, { color: theme.text, textAlign: 'center' }]}>
                   {stage.index === stopCount - 1 ? 'Der Zielort' : 'Die nächste Station'} erscheint in {race.formatTime(stage.pauseLeft + 999)}
@@ -565,7 +568,27 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
   );
 }
 
+/** Vorschlag, worum es in der falschen Führung geht. */
+function TourIdea({ seed }: { seed: number }) {
+  const theme = useTheme();
+  const fixed = themeFor(useGame().state.themes, 'race');
+  const [own, setOwn] = useState<ThemeId>('mix');
+  const [at, setAt] = useState(seed);
+  const tours = TOURS[fixed ?? own];
+  return (
+    <View style={[styles.tour, { backgroundColor: theme.background }]}>
+      {!fixed && <ThemeStrip value={own} onChange={setOwn} />}
+      <Text accessibilityLiveRegion="polite" style={[type.body, { color: theme.text, textAlign: 'center' }]}>{tours[at % tours.length]}</Text>
+      <TextButton label="Anderer Vorschlag" onPress={() => {
+        haptic.select();
+        setAt(at + 1);
+      }} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tour: { alignSelf: 'stretch', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' },
   big: { minHeight: 60, borderRadius: 30 },
   startLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   target: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -2,30 +2,37 @@ import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { SIDEQUESTS } from '../game/sidequests';
+import { questsFor, SIDEQUESTS } from '../game/sidequests';
+import { themeFor, type ThemeId } from '../game/themes';
 import { useGame } from '../store';
 import { Button, Segments, Sheet } from '../ui/components';
 import { haptic } from '../ui/haptics';
 import { Symbol } from '../ui/Symbol';
-import { GUTTER, type, useTheme } from '../ui/theme';
+import { ThemeStrip } from '../ui/ThemePicker';
+import { GUTTER, type, useDark, useTheme } from '../ui/theme';
 
 const GAP = 12;
 /** So weit schaut die nächste Karte ins Bild, damit man das Wischen erkennt. */
 const PEEK = 18;
 
-/** Babyblau mit schwarzer Schrift, in heller und dunkler Ansicht gleich. */
-const CARD = { color: '#A9D6F5', on: '#000000' };
+/** Babyblau auf hellem, kräftiges Blau auf dunklem Hintergrund. */
+const CARDS = { light: { color: '#A9D6F5', on: '#000000' }, dark: { color: '#1467D8', on: '#FFFFFF' } };
 
 /** Eine Sidequest: ihre Fragen als große Karteikarten zum Durchwischen und Herzeigen. */
 export default function QuestScreen() {
   const { state, toggleQuest, setLanguage } = useGame();
   const theme = useTheme();
+  const CARD = CARDS[useDark() ? 'dark' : 'light'];
   const window = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const group = SIDEQUESTS.find((g) => g.id === id) ?? SIDEQUESTS[0];
-  const { quests } = group;
+  const fixed = themeFor(state.themes, group.id);
+  const [own, setOwn] = useState<ThemeId>('mix');
+  const topic = fixed ?? own;
+  const quests = questsFor(group.id, topic);
+  const firstOpen = (list: typeof quests) => Math.max(0, list.findIndex((q) => !state.side.includes(q.id)));
   // Beginnt bei der ersten offenen Frage.
-  const [first] = useState(() => Math.max(0, quests.findIndex((q) => !state.side.includes(q.id))));
+  const [first, setFirst] = useState(() => firstOpen(quests));
   const [index, setIndex] = useState(first);
   const deck = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const placed = useRef(false);
@@ -53,7 +60,23 @@ export default function QuestScreen() {
         />
       }>
       <Segments options={['Italienisch', 'Englisch']} value={language === 'it' ? 0 : 1} onChange={(i) => setLanguage(i ? 'en' : 'it')} />
+      {!fixed && (
+        <View style={{ marginTop: 12 }}>
+          <ThemeStrip
+            value={own}
+            onChange={(id) => {
+              const start = firstOpen(questsFor(group.id, id));
+              placed.current = false;
+              setOwn(id);
+              setFirst(start);
+              setIndex(start);
+            }}
+          />
+        </View>
+      )}
+      {/* key: Jedes Thema bekommt einen frischen Stapel, der bei seiner ersten offenen Frage beginnt. */}
       <ScrollView
+        key={topic}
         ref={deck}
         horizontal
         showsHorizontalScrollIndicator={false}

@@ -6,6 +6,7 @@ import { choicesFor, originText, sameWordKey, turnOf, WORD_LENGTH } from '../gam
 import { DAYS, kindOf, slotKey, type Slot } from '../game/content';
 import { isOpen, playerName, PLAYER_COUNT } from '../game/game';
 import { challengeTitle, partSteps } from '../game/plan';
+import { themeFor, wordsFor, type ThemeId } from '../game/themes';
 import { useGame } from '../store';
 import { useNow } from '../ui/clock';
 import { Button, dismiss, Footnote, Sheet, TextButton } from '../ui/components';
@@ -13,6 +14,7 @@ import { confirm } from '../ui/confirm';
 import { Figure } from '../ui/Figure';
 import { haptic } from '../ui/haptics';
 import { Symbol } from '../ui/Symbol';
+import { ThemeStrip } from '../ui/ThemePicker';
 import { type, useTheme } from '../ui/theme';
 
 /** Auslosung des Tabuworts. Das Handy geht reihum, dazwischen ist nie ein Wort zu sehen. */
@@ -86,6 +88,8 @@ export default function WordScreen() {
       {ready ? (
         writing ? (
           <Write
+            player={player}
+            day={day}
             onSubmit={(word) => {
               submitWord(day, slot, player, word);
               next();
@@ -126,9 +130,11 @@ export default function WordScreen() {
   );
 }
 
-function Write({ onSubmit }: { onSubmit: (word: string) => void }) {
+function Write({ player, day, onSubmit }: { player: number; day: number; onSubmit: (word: string) => void }) {
   const theme = useTheme();
   const [word, setWord] = useState('');
+  const fixed = themeFor(useGame().state.themes, 'word');
+  const [own, setOwn] = useState<ThemeId>('mix');
   return (
     <View style={styles.form}>
       <Text accessibilityRole="header" style={[type.title2, styles.text, { color: theme.text }]}>
@@ -138,7 +144,6 @@ function Write({ onSubmit }: { onSubmit: (word: string) => void }) {
         accessibilityLabel="Dein Wort"
         autoComplete="off"
         autoCorrect={false}
-        autoFocus
         maxLength={WORD_LENGTH}
         onChangeText={setWord}
         placeholder="Dein Wort"
@@ -148,6 +153,23 @@ function Write({ onSubmit }: { onSubmit: (word: string) => void }) {
         style={[type.title2, styles.input, { color: theme.text, backgroundColor: theme.card }]}
         value={word}
       />
+      <Text style={[type.subhead, styles.text, { color: theme.secondary }]}>Keine Idee? Drei Vorschläge nur für dich:</Text>
+      {!fixed && <ThemeStrip value={own} onChange={setOwn} />}
+      <View style={styles.ideas}>
+        {wordsFor(fixed ?? own, player, day).map((idea) => (
+          <Pressable
+            key={idea}
+            accessibilityRole="button"
+            accessibilityLabel={`Vorschlag: ${idea}`}
+            onPress={() => {
+              haptic.select();
+              setWord(idea);
+            }}
+            style={({ pressed }) => [styles.idea, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[type.headline, { color: theme.text }]}>{idea}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Button label="Abgeben" disabled={!sameWordKey(word)} onPress={() => onSubmit(word)} />
       <Footnote>Niemand erfährt, welches Wort von dir ist. Schreibt jemand dasselbe, ist es sofort das Tabuwort.</Footnote>
     </View>
@@ -206,6 +228,8 @@ const styles = StyleSheet.create({
   text: { textAlign: 'center', maxWidth: 320, alignSelf: 'center' },
   form: { gap: 14, paddingTop: 20 },
   input: { minHeight: 60, borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 16, textAlign: 'center' },
+  ideas: { flexDirection: 'row', gap: 8 },
+  idea: { flex: 1, minHeight: 48, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   cards: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   card: { width: '48.3%', minHeight: 118, borderRadius: 16, borderCurve: 'continuous', borderWidth: 3, overflow: 'hidden' },
   cardHead: { height: 30, marginHorizontal: 12, borderBottomWidth: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },

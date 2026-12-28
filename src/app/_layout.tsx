@@ -1,13 +1,14 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Appearance, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // Meldet die Standort-Aufgabe schon beim Start der App an, damit eine laufende Aufzeichnung weitergeht.
 import '../race/store';
 import { GameProvider, useGame } from '../store';
+import { Intro } from '../ui/Intro';
 import { useDark, useTheme } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -26,6 +27,7 @@ function Root() {
   const theme = useTheme();
   const dark = useDark();
   const { appearance } = useGame().state;
+  const [intro, setIntro] = useState(true);
   // Damit auch Tableiste, Dialoge und Tastatur der gewählten Ansicht folgen.
   useLayoutEffect(() => {
     if (Platform.OS !== 'web') Appearance.setColorScheme(appearance === 'auto' ? 'unspecified' : appearance);
@@ -45,11 +47,13 @@ function Root() {
         <Stack.Screen name="word" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
         <Stack.Screen name="quest" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="ideas" options={{ presentation: 'modal' }} />
         <Stack.Screen name="day-points" options={{ presentation: 'modal' }} />
         <Stack.Screen name="race" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="race-setup" options={{ presentation: 'modal' }} />
         <Stack.Screen name="race-course" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       </Stack>
+      {intro && <Intro onDone={() => setIntro(false)} />}
     </>
   );
 }

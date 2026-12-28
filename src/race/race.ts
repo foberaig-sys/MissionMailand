@@ -1,6 +1,7 @@
 // Regeln von „The Race“ ohne React und ohne Netz. Die Uhr rechnet nur mit gespeicherten Zeitpunkten,
 // stimmt also auch nach gesperrtem Handy, Absturz oder Neustart.
 
+import { parseThemes, type ThemeSetting } from '../game/themes';
 import { ROUTES, START_OFFSET_MS, TEST_ROUTE, type Route } from './routes';
 
 /** Stationen je Team auf der Standardroute. */
@@ -28,7 +29,7 @@ const FRESH_MS = 60_000;
 export type Place = { name: string; lat: number; lon: number };
 export type Team = { name: string; players: number[] };
 /** `names`: Spielernamen je Platz, damit sie auch auf dem zweiten Handy stehen. */
-export type RaceSetup = { teams: [Team, Team]; names?: string[]; /** Farben der Spieler, nur beim Teilen. */ colors?: string[]; /** Fehlt = Standard. */ course?: Course };
+export type RaceSetup = { teams: [Team, Team]; names?: string[]; /** Farben der Spieler, nur beim Teilen. */ colors?: string[]; /** Themen, nur beim Teilen. */ themes?: ThemeSetting; /** Fehlt = Standard. */ course?: Course };
 
 /** Route und Zeiten eines Rennens. */
 export type Course = {
@@ -153,8 +154,8 @@ function parseCourse(raw: any): Course | undefined {
 }
 
 /** Text fürs zweite Handy. Die Route ist verschlüsselt, damit sie niemand in der Nachricht mitliest. */
-export const shareText = (setup: RaceSetup, names: string[], colors: string[]): string =>
-  JSON.stringify({ teams: setup.teams, names, colors, ...(isStandardCourse(setup) ? {} : { course: btoa(encodeURIComponent(JSON.stringify(setup.course))) }) });
+export const shareText = (setup: RaceSetup, names: string[], colors: string[], themes: ThemeSetting): string =>
+  JSON.stringify({ teams: setup.teams, names, colors, themes, ...(isStandardCourse(setup) ? {} : { course: btoa(encodeURIComponent(JSON.stringify(setup.course))) }) });
 
 /** Liest gespeicherte oder geteilte Teams. null = nicht lesbar. */
 export function parseSetup(raw: string | null): RaceSetup | null {
@@ -173,7 +174,7 @@ export function parseSetup(raw: string | null): RaceSetup | null {
     const names = Array.isArray(data.names) ? data.names.slice(0, 6).map((n: any) => (typeof n === 'string' ? n.slice(0, 20) : '')) : undefined;
     const course = parseCourse(typeof data.course === 'string' ? JSON.parse(decodeURIComponent(atob(data.course))) : data.course);
     const colors = Array.isArray(data.colors) ? data.colors.filter((c: any) => typeof c === 'string').slice(0, 6) : undefined;
-    return { teams, ...(names ? { names } : {}), ...(colors ? { colors } : {}), ...(course ? { course } : {}) };
+    return { teams, ...(names ? { names } : {}), ...(colors ? { colors } : {}), ...(data.themes ? { themes: parseThemes(data.themes) } : {}), ...(course ? { course } : {}) };
   } catch {
     return null;
   }

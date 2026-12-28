@@ -1,6 +1,7 @@
-// Erzeugt App-Icon und Startbild. Braucht Playwright: node scripts/make-icon.js
+// Erzeugt App-Icon und Startbild. Braucht Playwright: node --import tsx scripts/make-icon.js
 const { chromium } = require('playwright');
 const path = require('path');
+const { PRINT, RIDGES, THREAD } = require('../src/ui/print.ts');
 
 const tram = `
   <path d="M512 150V96M400 96H624" stroke="#1D1608" stroke-width="26" stroke-linecap="round"/>
@@ -16,11 +17,19 @@ const tram = `
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1024, height: 1024 } });
-  for (const [file, background, scale] of [['icon.png', '#F7C51E', 0.92], ['splash.png', '', 1]]) {
-    const back = background ? `<rect width="1024" height="1024" fill="${background}"/>` : '';
-    await page.setContent(`<style>body{margin:0;background:transparent}svg{display:block}</style>
+  const css = '<style>body{margin:0;background:transparent}svg{display:block}</style>';
+  {
+    const [background, scale] = ['#F7C51E', 0.92];
+    const back = `<rect width="1024" height="1024" fill="${background}"/>`;
+    await page.setContent(`${css}
       <svg width="1024" height="1024" fill="none">${back}<g transform="translate(512 512) scale(${scale}) translate(-512 -512)">${tram}</g></svg>`);
-    await page.screenshot({ path: path.join(__dirname, '../assets', file), omitBackground: !background });
+    await page.screenshot({ path: path.join(__dirname, '../assets/icon.png') });
+  }
+  // Startbild: derselbe blasse Abdruck wie auf dem Startbildschirm, damit der Übergang nicht auffällt.
+  for (const [file, ink, thread] of [['splash.png', '#000000', '#C4261D'], ['splash-dark.png', '#FFFFFF', '#FF6B5E']]) {
+    await page.setContent(`${css}<svg width="1024" height="1024" viewBox="${(PRINT.width - PRINT.height) / 2} 0 ${PRINT.height} ${PRINT.height}" fill="none" stroke-width="${PRINT.stroke}" stroke-linecap="round" opacity="0.22">
+      ${RIDGES.map((d) => `<path d="${d}" stroke="${ink}"/>`).join('')}<path d="${THREAD}" stroke="${thread}"/></svg>`);
+    await page.screenshot({ path: path.join(__dirname, '../assets', file), omitBackground: true });
   }
   await browser.close();
 })();
