@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 import * as game from './game/game';
 import type { GameState, StepResult } from './game/game';
-import { completeStep, undoStep, type Step } from './game/plan';
+import { completeStep, countViolation, setWord, undoStep, type Step } from './game/plan';
 
 const KEY = 'mission-mailand-1';
 
@@ -17,6 +17,9 @@ type Store = {
   removeEntry: (id: string) => void;
   completeStep: (step: Step, result: StepResult) => void;
   undoStep: (id: string) => void;
+  setWord: (day: number, word: string) => void;
+  countViolation: (day: number, player: number, by: number) => void;
+  toggleQuest: (id: string) => void;
   swap: (player: number, day: number) => void;
   setPin: (player: number, pin: string) => void;
   /** Prüft die PIN und zählt Fehlversuche mit. */
@@ -90,6 +93,10 @@ export function GameProvider({ children }: PropsWithChildren) {
         })),
       removeEntry: (id) => update((s) => ({ ...s, log: s.log.filter((x) => x.id !== id) })),
       completeStep: (step, result) => update((s) => completeStep(s, step, result)),
+      setWord: (day, word) => update((s) => setWord(s, day, word)),
+      countViolation: (day, player, by) => update((s) => countViolation(s, day, player, by)),
+      toggleQuest: (id) =>
+        update((s) => ({ ...s, side: s.side.includes(id) ? s.side.filter((x) => x !== id) : [...s.side, id] })),
       undoStep: (id) => update((s) => undoStep(s, id)),
       swap: (player, day) =>
         update((s) => (s.swaps[player] === undefined ? { ...s, swaps: { ...s.swaps, [player]: day } } : s)),
@@ -103,7 +110,7 @@ export function GameProvider({ children }: PropsWithChildren) {
         const now = Date.now();
         update((s) => game.forgetPin(s, player, now));
       },
-      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {} })),
+      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {}, words: {}, side: [] })),
     };
   }, [state, saveFailed]);
 

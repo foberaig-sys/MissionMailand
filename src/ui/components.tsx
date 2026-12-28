@@ -56,7 +56,12 @@ export function Sheet({ title, close = 'Fertig', footer, children }: PropsWithCh
         </Text>
         <TextButton label={close} onPress={dismiss} />
       </View>
-      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>{children}</ScrollView>
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.page, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>
+        {children}
+      </ScrollView>
       {footer && (
         <View style={[styles.footer, { borderTopColor: theme.separator, backgroundColor: theme.card, paddingBottom: insets.bottom + 12 }]}>
           {footer}

@@ -1,0 +1,32 @@
+// Nachrichten zwischen App und Kartenseite.
+import type { Coord, Segment } from '../race';
+
+export type Marker = { lon: number; lat: number; label: string; tone: 'start' | 'target' | 'done' };
+
+export type VideoData = {
+  team: string;
+  total: string;
+  start: { name: string; coord: Coord };
+  stops: { name: string; time: string; guide: string; coord: Coord; segments: Segment[] }[];
+  /** Nur für Tests ohne H.264. */
+  codec?: 'avc' | 'vp9';
+};
+
+export type ToPage =
+  | { type: 'show'; markers: Marker[]; route: Segment[]; me: { coord: Coord; accuracy: number } | null }
+  /** Zeigt alle Markierungen und den Weg. */
+  | { type: 'fit' }
+  /** Folgt dem eigenen Standort. */
+  | { type: 'follow' }
+  | { type: 'video'; data: VideoData };
+
+export type FromPage =
+  | { type: 'ready' }
+  | { type: 'tap'; lon: number; lat: number }
+  /** Karte von Hand verschoben, folgt nicht mehr. */
+  | { type: 'moved' }
+  | { type: 'progress'; value: number }
+  /** MP4 in Base64-Stücken, die sich direkt aneinanderhängen lassen. */
+  | { type: 'chunk'; data: string }
+  | { type: 'done' }
+  | { type: 'error'; message: string };

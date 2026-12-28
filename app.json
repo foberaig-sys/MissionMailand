@@ -12,7 +12,8 @@
       "bundleIdentifier": "at.oberaigner.missionmailand",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "de",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "Damit du das Video eures Wegs in deiner Fotomediathek sichern kannst."
       }
     },
     "plugins": [
@@ -23,6 +24,16 @@
           "backgroundColor": "#F7C51E",
           "image": "./assets/splash.png",
           "imageWidth": 220
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "„The Race“ zeichnet damit euren Weg auf der Karte und prüft, ob ihr am Ziel seid. Der Weg bleibt auf diesem Handy.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": true
         }
       ]
     ]

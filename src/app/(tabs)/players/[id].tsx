@@ -2,8 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CATEGORIES, DAYS } from '../../../game/content';
-import { categoryScores, dayScore, MISSION_DAYS, playerName, PLAYER_COUNT, pointsLabel, signed, standings, type GameState } from '../../../game/game';
-import { stepsOf } from '../../../game/plan';
+import { categoryScores, dayScore, playerName, PLAYER_COUNT, pointsLabel, signed, standings, type GameState } from '../../../game/game';
+import { partSteps } from '../../../game/plan';
 import { useGame } from '../../../store';
 import { Avatar } from '../../../ui/Avatar';
 import { Card, Footnote, Page, Points, Row, SectionTitle } from '../../../ui/components';
@@ -11,12 +11,12 @@ import { type, useTheme } from '../../../ui/theme';
 
 /** Stand der Mission, ohne etwas über ihren Inhalt zu verraten. */
 function missionStatus(state: GameState, player: number, day: number): string {
-  const reveal = state.done[stepsOf(day, 'reveal')[player].id];
+  const reveal = state.done[partSteps(day, 'mission', 'reveal')[player].id];
   if (reveal?.outcome === 'done') return 'Geschafft';
   if (reveal?.outcome === 'failed') return 'Nicht geschafft';
   if (reveal?.outcome === 'exposed') return 'Enttarnt';
   if (reveal) return 'Übersprungen';
-  const draw = state.done[stepsOf(day, 'draw')[player].id];
+  const draw = state.done[partSteps(day, 'mission', 'draw')[player].id];
   return draw && !draw.skipped ? 'Läuft' : 'Noch nicht gezogen';
 }
 
@@ -58,7 +58,7 @@ export default function PlayerScreen() {
             <Row
               key={day.label}
               title={day.opens.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' })}
-              subtitle={i < MISSION_DAYS ? `Mission: ${missionStatus(state, player, i)}` : undefined}
+              subtitle={`Mission: ${missionStatus(state, player, i)}`}
               trailing={<Points value={signed(points)} muted={points === 0} />}
             />
           );

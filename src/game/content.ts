@@ -28,6 +28,16 @@ export const MISSIONS: readonly (readonly string[])[] = [
   ],
 ];
 
+/** Für den letzten Tag: eine leichte Mission je Platz, damit niemand eine alte noch einmal bekommt. */
+export const LAST_DAY_MISSIONS: readonly string[] = [
+  'Bring jemanden dazu, dir seinen liebsten Moment der Reise zweimal zu erzählen.',
+  'Bring zwei Leute dazu, sich von einem Gegenstand zu verabschieden, zum Beispiel von einer Laterne.',
+  'Lass dir von jemandem etwas tragen, das du leicht selbst tragen könntest.',
+  'Bring jemanden dazu, ein italienisches Wort nachzusprechen, das du gerade erfunden hast.',
+  'Bring zwei Leute dazu, nacheinander auf die Uhr zu schauen, ohne nach der Zeit zu fragen.',
+  'Bring jemanden dazu, ein Foto von dir in einer völlig unspektakulären Pose zu machen.',
+];
+
 /** Ersatzmission je Platz, falls getauscht wird. */
 export const REPLACEMENTS: readonly string[] = [
   'Bring jemanden dazu, dir die Schuhe zu binden.',
@@ -57,7 +67,7 @@ export const TEST_MISSIONS: readonly string[] = [
 ];
 export const TEST_REPLACEMENT = 'Test-Ersatzmission: Zähl leise bis drei.';
 
-export type CategoryId = 'mission' | 'expose' | 'object' | 'word' | 'tour';
+export type CategoryId = 'mission' | 'expose' | 'object' | 'word' | 'race';
 
 /** Challenges mit höchstem Plus und höchstem Minus pro Person über die ganze Reise. */
 export const CATEGORIES: readonly { id: CategoryId; name: string; title: string; max: number; min: number }[] = [
@@ -65,7 +75,7 @@ export const CATEGORIES: readonly { id: CategoryId; name: string; title: string;
   { id: 'expose', name: 'Enttarnen', title: 'Enttarnen', max: 3, min: -3 },
   { id: 'object', name: 'Objekt', title: 'Verfluchtes Objekt', max: 0, min: -3 },
   { id: 'word', name: 'Wort', title: 'Verbotenes Wort', max: 0, min: -3 },
-  { id: 'tour', name: 'Stadtführung', title: 'Falsche Stadtführung', max: 3, min: 0 },
+  { id: 'race', name: 'The Race', title: 'The Race', max: 1, min: 0 },
 ];
 
 export type ScoreEvent = { id: string; category: CategoryId; label: string; points: number };
@@ -77,21 +87,18 @@ export const EVENTS: readonly ScoreEvent[] = [
   { id: 'expose-right', category: 'expose', label: 'Jemanden enttarnt', points: 1 },
   { id: 'expose-wrong', category: 'expose', label: 'Falsche Anschuldigung', points: -1 },
   { id: 'object-dinner', category: 'object', label: 'Beim Abendessen', points: -1 },
-  { id: 'object-midnight', category: 'object', label: 'Um Mitternacht', points: -2 },
   { id: 'word-most', category: 'word', label: 'Meiste Verstöße', points: -1 },
-  { id: 'tour-1', category: 'tour', label: '1. Platz', points: 3 },
-  { id: 'tour-2', category: 'tour', label: '2. Platz', points: 2 },
-  { id: 'tour-3', category: 'tour', label: '3. Platz', points: 1 },
+  { id: 'race-win', category: 'race', label: 'Im schnelleren Team', points: 1 },
 ];
 
 export const RULES: readonly { title: string; points?: string; text: string }[] = [
-  { title: 'Das Maximum pro Challenge', text: 'Pro Person zählt jede Challenge über die ganze Reise nur bis zu einem Maximum: Missionen bis +4, Enttarnen bis +3 oder −3, Stadtführung bis +3, Objekt und Wort bis −3. Beispiel: Wer fünf Leute enttarnt, bekommt trotzdem nur 3 Punkte. Die App rechnet das selbst.' },
-  { title: 'Geheimmission', points: '+1, schwere +2', text: 'Zeit bis zum Abendessen. Jeder bekommt über die Reise je eine leichte, mittlere und schwere. Wer enttarnt wird, bekommt für die Mission nichts.' },
+  { title: 'Das Maximum pro Challenge', text: 'Pro Person zählt jede Challenge über die ganze Reise nur bis zu einem Maximum: Missionen bis +4, Enttarnen bis +3 oder −3, The Race bis +1, Objekt und Wort bis −3. Beispiel: Wer fünf Leute enttarnt, bekommt trotzdem nur 3 Punkte. Die App rechnet das selbst.' },
+  { title: 'Geheimmission', points: '+1, schwere +2', text: 'Zeit bis zum Abendessen. Jeder bekommt je eine leichte, mittlere und schwere und am letzten Tag noch eine leichte. Wer enttarnt wird, bekommt für die Mission nichts.' },
   { title: 'Enttarnen', points: '+1 oder −1', text: 'Wer eine Mission aufdeckt, bekommt immer 1 Punkt, egal wie schwer sie war. Dafür muss er grob sagen, was der andere tun sollte. Jeder hat 2 Anschuldigungen pro Tag, eine falsche kostet 1 Punkt.' },
   { title: 'Mission tauschen', text: 'Einmal pro Reise. Die Ersatzmission zählt immer 1 Punkt.' },
-  { title: 'Verfluchtes Objekt', points: '−1', text: 'Wer es beim Abendessen hat, verliert 1 Punkt. Zu Silvester um Mitternacht sind es 2.' },
+  { title: 'Verfluchtes Objekt', points: '−1', text: 'Wer es beim Abendessen hat, verliert 1 Punkt.' },
   { title: 'Verbotenes Wort', points: '−1', text: 'Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
-  { title: 'Falsche Stadtführung', points: '+3, +2, +1', text: 'Geheime Abstimmung über die besten drei Führungen, nicht für sich selbst.' },
+  { title: 'The Race', points: '+1', text: 'Zwei Teams zu dritt fahren je drei Sehenswürdigkeiten an und nehmen dort falsche Stadtführungen auf. Jede Person im schnelleren Team bekommt 1 Punkt.' },
   { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten findet ihr unter „Sidequests“. Sie laufen nur zum Spaß und ändern nichts am Punktestand.' },
   { title: 'Finale am 2. Jänner', text: 'Bei Gleichstand entscheidet ein Fremder, wer sympathischer wirkt. Der Letzte nimmt das verfluchte Objekt mit nach Hause.' },
 ];

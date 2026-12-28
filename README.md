@@ -2,7 +2,8 @@
 
 Partyspiel für eine Gruppenreise zu sechst nach Mailand: täglich eine Geheimmission auf dem Fahrschein,
 ein geführter Ablauf über vier Tage, Punktestand und Regeln. Gebaut mit **Expo / React Native** (SDK 58).
-Die App braucht kein Internet und kein Konto; alle Daten bleiben auf dem jeweiligen iPhone.
+Die App braucht kein Konto, und alle Daten bleiben auf dem jeweiligen iPhone. Internet brauchen nur die Kartenbilder,
+die Ortssuche und das Video von „The Race“.
 
 > Vorsicht, Spoiler: Alle Missionen stehen im Klartext in `src/game/content.ts`.
 
@@ -77,16 +78,31 @@ Apple den ersten Build, das kann Tage dauern.
 ## Wichtig beim Spielen
 
 - Gespielt wird mit **einem gemeinsamen Handy**, das reihum geht. Handys gleichen sich nicht untereinander ab.
+  Nur bei „The Race“ braucht jedes Team ein eigenes iPhone mit dieser App.
 - Die Missionen hängen am Platz (Person 1 bis 6), nicht am Namen.
-- Die erste Seite zeigt immer den nächsten Schritt. Bis 12 Uhr kommen zuerst offene Schritte vom Vorabend dran,
-  etwa das Objekt um Mitternacht.
+- Die erste Seite zeigt immer den nächsten Schritt. Bis 12 Uhr kommen zuerst offene Schritte vom Vorabend dran.
 - **Testmodus:** Bis zum 30.12. um Mitternacht sind alle Tage offen und zeigen Testmissionen. Dann startet das
   echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Die Namen bleiben.
 - **PIN:** Beim ersten Öffnen legt jede Person 4 Ziffern fest. Nach 5 falschen Versuchen ist der Platz 1 Minute
   gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Spieler“. Eine PIN gilt nur auf dem Handy, auf dem sie
   festgelegt wurde.
-- Missionen öffnen im echten Spiel am 30.12., 31.12. und 1.1. jeweils um Mitternacht. Eine offene Mission verschwindet nach
+- Missionen öffnen im echten Spiel jeden Tag um Mitternacht. Eine offene Mission verschwindet nach
   45 Sekunden sowie beim Verlassen der App.
+
+## The Race
+
+1. **Vorbereiten:** Auf der ersten Seite zum 31.12. wischen, „The Race“ → „The Race öffnen“ → „Vorbereitung“. Startpunkt, Teams und je
+   3 Ziele eintragen. Das bleibt gespeichert, auch wenn am 30.12. das echte Spiel startet.
+2. **Zweites iPhone:** App genauso installieren. „Vorbereitung teilen“, den Text ans andere Handy schicken und dort einfügen.
+3. **Fest einbauen (freiwillig):** Den geteilten Text in `src/race/preset.ts` statt `null` einsetzen. Dann hat jedes neu
+   installierte Handy die Vorbereitung schon.
+4. **Ausprobieren:** „Mit simuliertem Weg testen“ spielt ein ganzes Rennen in etwa 2 Minuten, samt U-Bahn-Lücke und Video.
+
+Der Weg wird auch bei gesperrtem iPhone aufgezeichnet; es genügt „Beim Verwenden der App“. Wer die App im
+App-Umschalter wegwischt, stoppt die Aufzeichnung bis zum nächsten Öffnen. Die Uhr stimmt trotzdem.
+
+Karte: [OpenFreeMap](https://openfreemap.org) mit Daten von OpenStreetMap. Suche: Nominatim, nur auf Knopfdruck.
+Die Quellenangabe auf Karte und Video ist Pflicht und muss stehen bleiben.
 
 ## Avatare einsetzen
 
@@ -103,7 +119,10 @@ npm run typecheck  # TypeScript
 | Pfad | Inhalt |
 |---|---|
 | `src/game/content.ts` | Missionen, Reisetage, Punkte, Regeln |
-| `src/game/plan.ts` | Ablauf: welche Challenge an welchem Tag, Schritte, Anleitung, Sidequests |
+| `src/game/plan.ts` | Ablauf: welche Challenge an welchem Tag, Schritte, Anleitung |
+| `src/game/sidequests.ts` | Fragen der Sidequests |
+| `src/race/race.ts` | Regeln, Uhr und Weg von „The Race“ (reine Funktionen) |
+| `src/race/page/` | Karte und Video; nach Änderungen `npm run build:map` ausführen |
 | `src/ui/avatars.ts` | Avatare der Spieler |
 | `src/game/game.ts` | Spiellogik (reine Funktionen) |
 | `src/store.tsx` | Zustand und Speichern |

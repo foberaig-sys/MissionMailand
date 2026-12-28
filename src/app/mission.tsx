@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { DAYS } from '../game/content';
-import { isOpen, MISSION_DAYS, missionFor, playerName, PLAYER_COUNT, pointsLabel } from '../game/game';
-import { stepsOf } from '../game/plan';
+import { isOpen, missionFor, playerName, PLAYER_COUNT, pointsLabel } from '../game/game';
+import { partSteps } from '../game/plan';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
 import { useNow } from '../ui/clock';
@@ -24,7 +24,7 @@ export default function MissionScreen() {
   const theme = useTheme();
   const now = useNow();
   const params = useLocalSearchParams<{ day: string; player: string }>();
-  const day = index(params.day, MISSION_DAYS);
+  const day = index(params.day, DAYS.length);
   const player = index(params.player, PLAYER_COUNT);
   const name = playerName(state, player);
   const [open, setOpen] = useState(false);
@@ -114,7 +114,7 @@ export default function MissionScreen() {
           onCancel={() => setAskPin(false)}
           onUnlock={(newPin) => {
             if (newPin) setPin(player, newPin);
-            const step = stepsOf(day, 'draw')[player];
+            const step = partSteps(day, 'mission', 'draw')[player];
             if (!state.done[step.id] || state.done[step.id].skipped) completeStep(step, {});
             haptic.open();
             setAskPin(false);

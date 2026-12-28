@@ -4,18 +4,20 @@ import { AccessibilityInfo, Animated, Platform, ScrollView, StyleSheet, Text, us
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DAYS } from '../../game/content';
-import { currentDay, dayScore, isOpen, PLAYER_COUNT, playerName, signed } from '../../game/game';
-import { dayProgress, nextStep, PLAN, type Guide } from '../../game/plan';
+import { currentDay, isOpen } from '../../game/game';
+import { dayProgress, nextStep, PLAN, type Guide, type Kind } from '../../game/plan';
 import { useGame } from '../../store';
-import { Avatar } from '../../ui/Avatar';
 import { useNow } from '../../ui/clock';
-import { Card, Footnote, Points, Row, SectionTitle } from '../../ui/components';
+import { Footnote, TextButton } from '../../ui/components';
 import { haptic } from '../../ui/haptics';
 import { NextStep } from '../../ui/NextStep';
 import { GUTTER, type, useTheme } from '../../ui/theme';
 import { ChallengeLine, DayLine } from '../../ui/Thread';
 
-/** Erste Seite: roter Faden durch die Tage, nächster Schritt und je Tag eine Seite zum Wischen. */
+const open = (day: number, kind: Kind, step?: string) =>
+  router.push({ pathname: '/challenge', params: { day, kind, ...(step ? { step } : {}) } });
+
+/** Erste Seite: roter Faden durch die Tage, aktuelle Quest und je Tag eine Seite zum Wischen. */
 export default function TripScreen() {
   const { state } = useGame();
   const theme = useTheme();
@@ -61,13 +63,7 @@ export default function TripScreen() {
         }}
       />
       <View style={{ height: 12 }} />
-      <NextStep
-        guide={guide}
-        onPress={() =>
-          guide.status === 'step' &&
-          router.push({ pathname: '/challenge', params: { day: guide.step.day, kind: guide.step.kind, step: guide.step.id } })
-        }
-      />
+      <NextStep guide={guide} onOpen={open} />
       <Animated.ScrollView
         ref={pager}
         horizontal
@@ -96,42 +92,29 @@ function DayPage({ day, width, guide, now, bottom }: { day: number; width: numbe
   const { state } = useGame();
   const theme = useTheme();
   const { done, total } = dayProgress(state, day);
-  const open = isOpen(state, day, now);
   const count = PLAN[day].length;
-
-  const scores = Array.from({ length: PLAYER_COUNT }, (_, player) => ({ player, points: dayScore(state.log, player, day) })).sort(
-    (a, b) => b.points - a.points || a.player - b.player,
-  );
 
   return (
     <ScrollView style={{ width }} contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, { paddingBottom: bottom }]}>
-      <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
+      <Text accessibilityRole="header" style={[type.title2, { color: theme.text }]}>
         {DAYS[day].opens.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' })}
       </Text>
       <Text style={[type.subhead, { color: theme.secondary }]}>
         Tag {day + 1} von {DAYS.length} · {count} {count === 1 ? 'Challenge' : 'Challenges'}
-        {open ? ` · ${done} von ${total} Schritten` : ' · öffnet um Mitternacht'}
+        {isOpen(state, day, now) ? ` · ${done} von ${total} Schritten` : ' · öffnet um Mitternacht'}
       </Text>
 
       <View style={{ height: 14 }} />
       <ChallengeLine
         day={day}
         current={guide.status === 'step' && guide.step.day === day ? guide.step.kind : undefined}
-        onPress={(kind) => router.push({ pathname: '/challenge', params: { day, kind } })}
+        onPress={(kind) => open(day, kind)}
+        lid={() => router.push('/map')}
       />
 
-      <SectionTitle>Punkte an diesem Tag</SectionTitle>
-      <Card inset={64}>
-        {scores.map(({ player, points }) => (
-          <Row
-            key={player}
-            title={playerName(state, player)}
-            leading={<Avatar player={player} size={36} />}
-            trailing={<Points value={signed(points)} muted={points === 0} />}
-            onPress={() => router.push({ pathname: '/players/[id]', params: { id: player } })}
-          />
-        ))}
-      </Card>
+      <View style={styles.points}>
+        <TextButton label="Punkte an diesem Tag" onPress={() => router.push({ pathname: '/day-points', params: { day } })} />
+      </View>
       {state.phase === 'test' && (
         <Footnote>
           Testmodus: Alle Tage sind offen und zeigen Testmissionen. Am {DAYS[0].label} um Mitternacht startet das echte Spiel. Punkte,
@@ -143,5 +126,6 @@ function DayPage({ day, width, guide, now, bottom }: { day: number; width: numbe
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: GUTTER, paddingTop: 20 },
+  page: { paddingHorizontal: GUTTER, paddingTop: 16 },
+  points: { alignItems: 'center', marginTop: 6 },
 });

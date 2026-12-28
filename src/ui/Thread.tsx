@@ -2,16 +2,16 @@
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-
 import { DAYS } from '../game/content';
-import { CHALLENGES, challengeProgress, dayProgress, PLAN, type Kind } from '../game/plan';
+import { ALL_CHALLENGES, challengeNumber, CHALLENGES, challengeProgress, challengeWhen, dayProgress, PLAN, type Kind } from '../game/plan';
 import { useGame } from '../store';
 import { Symbol } from './Symbol';
 import { GUTTER, type, useTheme } from './theme';
 
 export type StopState = 'done' | 'now' | 'open';
 
-function Stop({ state, size = 26, icon }: { state: StopState; size?: number; icon?: React.ComponentProps<typeof Symbol>['name'] }) {
+/** Haltestelle: mit Nummer (Challenge) oder ohne (Tag, dann mit Haken, sobald erledigt). */
+export function Stop({ state, size = 26, number }: { state: StopState; size?: number; number?: number }) {
   const theme = useTheme();
   const look = {
     done: { backgroundColor: theme.thread, borderColor: theme.thread },
@@ -19,10 +19,15 @@ function Stop({ state, size = 26, icon }: { state: StopState; size?: number; ico
     open: { backgroundColor: theme.card, borderColor: theme.track },
   }[state];
   const color = { done: theme.card, now: theme.onSun, open: theme.secondary }[state];
-  const name = state === 'done' ? 'checkmark' : icon;
   return (
     <View style={[styles.stop, { width: size, height: size, borderRadius: size / 2 }, look]}>
-      {name && <Symbol name={name} size={size * 0.48} color={color} />}
+      {number !== undefined ? (
+        <Text allowFontScaling={false} style={{ color, fontSize: size * 0.44, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+          {number}
+        </Text>
+      ) : (
+        state === 'done' && <Symbol name="checkmark" size={size * 0.48} color={color} />
+      )}
     </View>
   );
 }
@@ -84,38 +89,50 @@ export function DayLine({ selected, current, scroll, onSelect }: {
   );
 }
 
-/** Haltestellen eines Tages untereinander. Die Linie läuft oben und unten aus der Karte zum Nachbartag weiter. */
-export function ChallengeLine({ day, current, onPress }: { day: number; current?: Kind; onPress: (kind: Kind) => void }) {
+/** Challenges eines Tages. `lid` setzt eine Leiste darauf, die zur Karte aller Challenges führt. */
+export function ChallengeLine({ day, current, onPress, lid }: { day: number; current?: Kind; onPress: (kind: Kind) => void; lid?: () => void }) {
   const { state } = useGame();
   const theme = useTheme();
   const kinds = PLAN[day];
-  const reached = (i: number) => i >= 0 && i < kinds.length && challengeProgress(state, day, kinds[i]).complete;
+  const reached = (i: number) => i >= 0 && challengeProgress(state, day, kinds[i]).complete;
 
   return (
     <View style={[styles.line, { backgroundColor: theme.card }]}>
+      {lid && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Karte aller Challenges"
+          onPress={lid}
+          style={({ pressed }) => [styles.lid, { backgroundColor: theme.thread }, pressed && { opacity: 0.8 }]}>
+          <Symbol name="map.fill" size={18} color={theme.card} />
+          <Text style={[type.headline, { color: theme.card, flex: 1 }]}>Karte aller Challenges</Text>
+          <Symbol name="chevron.right" size={13} color={theme.card} />
+        </Pressable>
+      )}
       {kinds.map((kind, i) => {
         const info = CHALLENGES[kind];
+        const number = challengeNumber(day, kind);
         const { done, total, complete } = challengeProgress(state, day, kind);
         const isNow = kind === current;
         const before = i === 0 ? day > 0 : true;
         const after = i === kinds.length - 1 ? day < DAYS.length - 1 : true;
-        const status = complete ? '' : total > 1 && done > 0 ? `${done} von ${total}` : isNow ? 'Jetzt' : '';
+        const status = complete ? 'Erledigt' : isNow ? 'Jetzt' : done > 0 ? (info.background ? 'Läuft' : `${done} von ${total}`) : '';
         return (
           <Pressable
             key={kind}
             accessibilityRole="button"
-            accessibilityLabel={`Challenge ${i + 1} von ${kinds.length}: ${info.title}, ${info.when}, Punkte ${info.points}${complete ? ', erledigt' : status ? `, ${status}` : ''}`}
+            accessibilityLabel={`Challenge ${number} von ${ALL_CHALLENGES.length}: ${info.title}, ${challengeWhen(kind)}, Punkte ${info.points}${status ? `, ${status}` : ''}`}
             onPress={() => onPress(kind)}
             style={({ pressed }) => [styles.challenge, pressed && { backgroundColor: theme.fill }]}>
             <View style={styles.gutter}>
               <View style={[styles.segmentTop, before && { backgroundColor: complete || isNow || reached(i - 1) ? theme.thread : theme.track }]} />
               <View style={[styles.segmentBottom, after && { backgroundColor: complete ? theme.thread : theme.track }]} />
-              <Stop state={complete ? 'done' : isNow ? 'now' : 'open'} size={34} icon={info.symbol} />
+              <Stop state={complete ? 'done' : isNow ? 'now' : 'open'} size={36} number={number} />
             </View>
             <View style={styles.challengeText}>
               <Text style={[type.headline, { color: theme.text }]}>{info.title}</Text>
               <Text style={[type.footnote, { color: theme.secondary }]}>
-                {info.when} · {info.points}
+                {challengeWhen(kind)} · {info.points}
               </Text>
             </View>
             {status !== '' && (
@@ -136,8 +153,9 @@ const styles = StyleSheet.create({
   dayStop: { flex: 1, alignItems: 'center', paddingTop: 10, gap: 5 },
   stop: { borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   line: { borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden' },
-  challenge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingHorizontal: 16 },
-  gutter: { width: 34, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  lid: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 18 },
+  challenge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16 },
+  gutter: { width: 36, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   segmentTop: { position: 'absolute', top: 0, height: '50%', width: 4 },
   segmentBottom: { position: 'absolute', bottom: 0, height: '50%', width: 4 },
   challengeText: { flex: 1, paddingVertical: 10, gap: 1 },

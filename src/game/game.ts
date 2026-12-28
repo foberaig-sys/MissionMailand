@@ -4,6 +4,7 @@ import {
   DAYS,
   EVENTS,
   GAME_START,
+  LAST_DAY_MISSIONS,
   MISSIONS,
   REPLACEMENTS,
   TEST_MISSIONS,
@@ -13,8 +14,6 @@ import {
 } from './content';
 
 export const PLAYER_COUNT = 6;
-/** Am letzten Tag gibt es keine Mission mehr. */
-export const MISSION_DAYS = 3;
 export const PIN_LENGTH = 4;
 /** Nach so vielen falschen PINs in Folge ist der Platz kurz gesperrt. */
 export const MAX_PIN_FAILS = 5;
@@ -46,6 +45,10 @@ export type GameState = {
   pinResets: { player: number; at: number }[];
   /** Erledigte Spielschritte. */
   done: Record<string, StepResult>;
+  /** Tag → verbotenes Wort und gezählte Verstöße je Platz. */
+  words: Record<number, { word: string; counts: number[] }>;
+  /** Kennungen erledigter Sidequests. */
+  side: string[];
 };
 
 export const emptyState = (): GameState => ({
@@ -57,6 +60,8 @@ export const emptyState = (): GameState => ({
   pinFails: {},
   pinResets: [],
   done: {},
+  words: {},
+  side: [],
 });
 
 /** Startet das echte Spiel: Nur die Namen bleiben aus dem Test erhalten. */
@@ -83,7 +88,7 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, log, swaps, pins, pinFails, pinResets, done } = data as Record<string, unknown>;
+  const { phase, names, log, swaps, pins, pinFails, pinResets, done, words, side } = data as Record<string, unknown>;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
@@ -104,7 +109,7 @@ export function parseState(raw: string | null, now: Date): GameState {
   }
   if (typeof swaps === 'object' && swaps !== null) {
     for (const [player, day] of Object.entries(swaps)) {
-      if (isIndex(Number(player), PLAYER_COUNT) && isIndex(day, MISSION_DAYS)) state.swaps[Number(player)] = day;
+      if (isIndex(Number(player), PLAYER_COUNT) && isIndex(day, DAYS.length)) state.swaps[Number(player)] = day;
     }
   }
   if (typeof pins === 'object' && pins !== null) {
@@ -122,6 +127,14 @@ export function parseState(raw: string | null, now: Date): GameState {
   if (Array.isArray(pinResets)) {
     state.pinResets = pinResets.filter((x) => !!x && isIndex(x.player, PLAYER_COUNT) && typeof x.at === 'number');
   }
+  if (typeof words === 'object' && words !== null) {
+    for (const [day, entry] of Object.entries(words)) {
+      if (!isIndex(Number(day), DAYS.length) || typeof entry?.word !== 'string') continue;
+      const counts = state.names.map((_, i) => Math.max(0, Number(entry.counts?.[i]) || 0));
+      state.words[Number(day)] = { word: entry.word, counts };
+    }
+  }
+  if (Array.isArray(side)) state.side = side.filter((x) => typeof x === 'string');
   if (typeof done === 'object' && done !== null) {
     for (const [step, result] of Object.entries(done)) {
       if (typeof result !== 'object' || result === null) continue;
@@ -176,11 +189,14 @@ export const currentDay = (now: Date) => DAYS.reduce((found, _, i) => (dayReache
 
 export type Mission = { text: string; points: number; swapped: boolean };
 
-/** Jeder Platz bekommt über die drei Missionstage je eine leichte, mittlere und schwere Mission. */
+/** Über die ersten drei Tage je eine leichte, mittlere und schwere Mission, am letzten Tag noch eine leichte. */
 export function missionFor(state: GameState, player: number, day: number): Mission {
   const test = state.phase === 'test';
   if (state.swaps[player] === day) {
     return { text: test ? TEST_REPLACEMENT : REPLACEMENTS[player], points: 1, swapped: true };
+  }
+  if (day === DAYS.length - 1) {
+    return { text: test ? TEST_MISSIONS[0] : LAST_DAY_MISSIONS[player], points: 1, swapped: false };
   }
   const level = (player + day) % 3;
   return { text: test ? TEST_MISSIONS[level] : MISSIONS[level][player], points: level === 2 ? 2 : 1, swapped: false };

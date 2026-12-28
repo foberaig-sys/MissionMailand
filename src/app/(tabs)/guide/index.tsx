@@ -10,8 +10,9 @@ import { type, useTheme } from '../../../ui/theme';
 import { ChallengeLine } from '../../../ui/Thread';
 
 const BASICS = [
-  'Ihr spielt mit einem gemeinsamen Handy, das reihum geht.',
-  'Auf der ersten Seite steht immer der nächste Schritt: Tag, Challenge und wer dran ist. Tippt darauf und folgt der Anleitung.',
+  'Ihr spielt mit einem gemeinsamen Handy, das reihum geht. Nur bei „The Race“ braucht jedes Team ein eigenes.',
+  'Auf der ersten Seite steht groß die aktuelle Quest und wer dran ist. Tippt darauf und folgt der Anleitung.',
+  'Geheimmission und Verbotenes Wort laufen den ganzen Tag. Ihr erreicht sie darunter auch während anderer Challenges.',
   'Beim ersten Öffnen legt jede Person eine eigene PIN für ihre Missionen fest.',
   'Die App trägt die Punkte selbst ein. Falsche Anschuldigungen tragt ihr unter „Punkte“ von Hand ein.',
   'Am letzten Tag kürt ihr im Finale den Sieger.',
