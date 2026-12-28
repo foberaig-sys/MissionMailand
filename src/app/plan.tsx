@@ -363,7 +363,7 @@ function DragRow({ y, startY, lifted, number, title, when, where, onStart, onMov
             accessibilityLabel={`${title}, ${where}: entfernen`}
             onPress={onRemove}
             style={({ pressed }) => [styles.icon, pressed && { opacity: 0.4 }]}>
-            <Symbol name="minus.circle.fill" size={21} color={theme.accent} />
+            <Symbol name="minus.circle.fill" size={21} color={theme.thread} />
           </Pressable>
           <GestureDetector gesture={handle}>
             <View accessible={false} testID={`handle ${where} ${title}`} style={styles.icon}>

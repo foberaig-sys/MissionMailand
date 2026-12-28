@@ -36,7 +36,8 @@ function Root() {
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
+      {/* statusBarStyle: Ganzseitige Blätter richten sich nicht nach <StatusBar>. */}
+      <Stack screenOptions={{ headerShown: false, statusBarStyle: dark ? 'light' : 'dark', contentStyle: { backgroundColor: theme.background } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="challenge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="mission" options={{ presentation: 'modal' }} />
