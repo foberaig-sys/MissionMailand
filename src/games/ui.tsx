@@ -238,23 +238,26 @@ export function Sheet({ children, style }: PropsWithChildren<{ style?: StyleProp
   return <View style={[styles.sheet, { backgroundColor: theme.card }, style]}>{children}</View>;
 }
 
-/** Karte, die sich um die Hochachse dreht. */
+/** Karte, die sich umdreht. */
 export function Flip({ open, width, height, back, front }: { open: boolean; width: number; height: number; back: ReactNode; front: ReactNode }) {
   const reduced = useReducedMotion();
   const turn = useSharedValue(open ? 1 : 0);
   useEffect(() => {
     turn.set(withSpring(open ? 1 : 0, SETTLE));
   }, [open, turn]);
-  const face = (from: number) => () => {
+  // Bewusst flach statt mit rotateY: iOS rechnet Drehungen räumlich, dann schneidet die Karte durch den Stapel darunter.
+  const face = (front: boolean) => () => {
     'worklet';
-    const t = turn.get();
+    const t = Math.min(1, Math.max(0, turn.get()));
+    const side = Math.cos(Math.PI * t) * (front ? -1 : 1);
+    const lift = 1 + 0.08 * Math.sin(Math.PI * t);
     return {
-      opacity: from === 0 ? (t < 0.5 ? 1 : 0) : t < 0.5 ? 0 : 1,
-      transform: reduced ? [] : [{ perspective: 1200 }, { rotateY: `${from + t * 180}deg` }, { scale: 1 + 0.06 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) }],
+      opacity: side > 0 ? 1 : 0,
+      transform: reduced ? [] : [{ scaleX: Math.max(0.01, side) * lift }, { scaleY: lift }],
     };
   };
-  const backStyle = useAnimatedStyle(face(0));
-  const frontStyle = useAnimatedStyle(face(-180));
+  const backStyle = useAnimatedStyle(face(false));
+  const frontStyle = useAnimatedStyle(face(true));
   return (
     <View style={{ width, height }}>
       <Animated.View style={[StyleSheet.absoluteFill, backStyle]}>{back}</Animated.View>
