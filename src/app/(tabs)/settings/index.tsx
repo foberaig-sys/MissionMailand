@@ -60,7 +60,7 @@ export default function SettingsScreen() {
       <Card>
         <Row
           title="Spiel zurücksetzen"
-          color={theme.accent}
+          color={theme.thread}
           onPress={() =>
             confirm(
               'Spiel zurücksetzen?',

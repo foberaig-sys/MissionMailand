@@ -149,7 +149,7 @@ export const RULES: readonly { title: string; points?: string; text: string }[] 
   { title: 'Tabu', points: '−1', text: 'Jeder schreibt am Morgen heimlich ein Wort. Ein doppeltes gilt sofort, sonst stimmt ihr anonym ab. Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
   { title: 'The Race', points: '+1', text: 'Zwei Teams zu dritt fahren mehrere Orte an, normalerweise je drei Sehenswürdigkeiten, und nehmen dort falsche Stadtführungen auf. Danach geht es für beide zum selben Zielort. Jede Person im schnelleren Team bekommt 1 Punkt.' },
   { title: 'Themen', text: 'Unter „Einstellungen“ bestimmt ihr, woher Missionen, Vorschläge und Fragen kommen: ein Thema für die ganze Quest, eines je Challenge oder jedes Mal frei nach Wahl der Person, die dran ist. Eine gezogene Mission behält ihr Thema.' },
-  { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten findet ihr unter „Sidequests“. Sie laufen nur zum Spaß und ändern nichts am Punktestand.' },
+  { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten findet ihr unter „Games“ bei den Sidequests. Sie laufen nur zum Spaß und ändern nichts am Punktestand.' },
   { title: 'Finale', text: 'Bei Gleichstand entscheidet ein Fremder, wer sympathischer wirkt. Der Letzte nimmt das verfluchte Objekt mit nach Hause.' },
 ];
 

@@ -3,7 +3,7 @@ import { useColorScheme, type TextStyle } from 'react-native';
 import { useGame } from '../store';
 
 // Flächen und Schrift folgen den iOS-Systemfarben. Akzent ist immer das Gegenteil des Hintergrunds: Schwarz auf Hell, Weiß auf Dunkel.
-// Rot sind nur der rote Faden selbst und die Löschknöpfe in „Quest bearbeiten“, bunt sind nur die Farben der Spieler.
+// Rot sind nur der rote Faden selbst, die Löschknöpfe in „Quest bearbeiten“ und „Spiel zurücksetzen“, bunt sind nur die Farben der Spieler.
 const light = {
   background: '#F2F2F7',
   card: '#FFFFFF',

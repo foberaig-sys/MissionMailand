@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { Children, Fragment, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PLAYER_COUNT, playerName } from '../game/game';
@@ -54,6 +54,55 @@ export function Page({ title, children }: PropsWithChildren<{ title?: string }>)
           </Text>
         </View>
       )}
+    </View>
+  );
+}
+
+/** Seite mit mehreren Bereichen nebeneinander, zum Wischen oder Antippen. Titel und Auswahl bleiben oben stehen. */
+export function PagedPage({ title, pages, start = 0 }: { title: string; pages: { label: string; content: ReactNode }[]; /** Bereich beim ersten Öffnen. */ start?: number }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const placed = useRef(false);
+  const { width } = useWindowDimensions();
+  const [index, setIndex] = useState(start);
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <View style={[styles.pageTitle, { paddingTop: insets.top + 8, borderBottomWidth: 0 }]}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[type.largeTitle, { color: theme.text }]}>
+          {title}
+        </Text>
+      </View>
+      <View style={{ paddingHorizontal: GUTTER, paddingBottom: 12 }}>
+        {/* Die Auswahl springt beim Antippen erst um, wenn die Seite dort ankommt. */}
+        <Segments options={pages.map((p) => p.label)} value={index} onChange={(i) => pager.current?.scrollTo({ x: i * width, y: 0, animated: true })} />
+      </View>
+      <ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        style={{ flex: 1 }}
+        onContentSizeChange={() => {
+          if (placed.current) return;
+          placed.current = true;
+          pager.current?.scrollTo({ x: start * width, y: 0, animated: false });
+        }}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const at = Math.max(0, Math.min(pages.length - 1, Math.round(e.nativeEvent.contentOffset.x / width)));
+          if (at !== index) setIndex(at);
+        }}>
+        {pages.map((page, i) => (
+          // Was gerade nicht zu sehen ist, soll auch VoiceOver nicht vorlesen.
+          <View key={page.label} style={{ width }} accessibilityElementsHidden={i !== index} aria-hidden={i !== index}>
+            <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+              {page.content}
+            </ScrollView>
+          </View>
+        ))}
+      </ScrollView>
     </View>
   );
 }
