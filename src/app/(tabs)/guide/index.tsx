@@ -12,10 +12,10 @@ import { ChallengeLine } from '../../../ui/Thread';
 const BASICS = [
   'Ihr spielt mit einem gemeinsamen Handy, das reihum geht. Nur bei „The Race“ braucht jedes Team ein eigenes.',
   'Auf der ersten Seite steht groß die aktuelle Quest und wer dran ist. Tippt darauf und folgt der Anleitung.',
-  'Geheimmission und Verbotenes Wort laufen den ganzen Tag. Ihr erreicht sie darunter auch während anderer Challenges.',
+  'Geheimmission und Tabu laufen den ganzen Tag. Ihr erreicht sie darunter auch während anderer Challenges.',
   'Beim ersten Öffnen legt jede Person eine eigene PIN für ihre Missionen fest.',
   'Die App trägt die Punkte selbst ein. Falsche Anschuldigungen tragt ihr unter „Punkte“ von Hand ein.',
-  'Den roten Faden könnt ihr auf der ersten Seite umbauen. Fehlt euch Zeit oder Lust, überspringt ihr eine Challenge gemeinsam.',
+  'Mit „Quest bearbeiten“ auf der ersten Seite könnt ihr den Ablauf umbauen. Fehlt euch Zeit oder Lust, überspringt ihr eine Challenge gemeinsam.',
   'Im Finale kürt ihr den Sieger.',
 ];
 
@@ -24,7 +24,7 @@ export default function GuideScreen() {
   const theme = useTheme();
   const guide = nextStep(state, useNow());
   return (
-    <Page>
+    <Page title="Anleitung">
       <Text accessibilityRole="header" style={[type.title2, { color: theme.text, marginBottom: 10, paddingHorizontal: 4 }]}>
         So spielt ihr
       </Text>

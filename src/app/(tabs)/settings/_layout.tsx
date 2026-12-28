@@ -7,8 +7,8 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 export default function Layout() {
   return (
-    <TabStack title="Spieler">
-      <Stack.Screen name="[id]" options={{ title: '', headerBackTitle: 'Spieler' }} />
+    <TabStack>
+      <Stack.Screen name="[id]" options={{ title: '', headerBackTitle: 'Einstellungen' }} />
     </TabStack>
   );
 }

@@ -84,7 +84,7 @@ Apple den ersten Build, das kann Tage dauern.
 - **Testmodus:** Bis zum 30.12. um Mitternacht sind alle Tage offen und zeigen Testmissionen. Dann startet das
   echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Namen und roter Faden bleiben.
 - **PIN:** Beim ersten Öffnen legt jede Person 4 Ziffern fest. Nach 5 falschen Versuchen ist der Platz 1 Minute
-  gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Spieler“. Eine PIN gilt nur auf dem Handy, auf dem sie
+  gesperrt. Gelöschte PINs stehen für alle sichtbar im Tab „Einstellungen“. Eine PIN gilt nur auf dem Handy, auf dem sie
   festgelegt wurde.
 - Missionen öffnen im echten Spiel jeden Tag um Mitternacht. Eine offene Mission verschwindet nach
   45 Sekunden sowie beim Verlassen der App.
@@ -121,7 +121,7 @@ npm run typecheck  # TypeScript
 |---|---|
 | `src/game/content.ts` | Missionen, Reisetage, Punkte, Regeln, Standard für den roten Faden (`DEFAULT_PLAN`) |
 | `src/game/plan.ts` | Ablauf: Schritte eines Tages, Überspringen, roten Faden ändern, Anleitung |
-| `src/game/ballot.ts` | Auslosung des verbotenen Worts: schreiben, abstimmen, Los |
+| `src/game/ballot.ts` | Auslosung des Tabuworts: schreiben, abstimmen, Los |
 | `src/game/sidequests.ts` | Fragen der Sidequests (Deutsch, Italienisch, Englisch) |
 | `src/race/race.ts` | Regeln, Uhr und Weg von „The Race“ (reine Funktionen) |
 | `src/race/routes.ts` | Feste Orte und Startwert der Uhr |

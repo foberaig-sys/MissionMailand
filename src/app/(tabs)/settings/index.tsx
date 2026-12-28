@@ -1,28 +1,36 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { playerName, pointsLabel, totalScore } from '../../../game/game';
+import { playerName, pointsLabel, totalScore, type Appearance } from '../../../game/game';
 import { useGame } from '../../../store';
 import { Avatar } from '../../../ui/Avatar';
-import { Card, Footnote, Page, Row, SectionTitle } from '../../../ui/components';
+import { Card, Footnote, Page, Row, SectionTitle, Segments } from '../../../ui/components';
 import { confirm } from '../../../ui/confirm';
 import { Symbol } from '../../../ui/Symbol';
 import { type, useTheme } from '../../../ui/theme';
 
-export default function PlayersScreen() {
-  const { state, reset } = useGame();
+const APPEARANCES: { value: Appearance; label: string }[] = [
+  { value: 'auto', label: 'Automatisch' },
+  { value: 'light', label: 'Hell' },
+  { value: 'dark', label: 'Dunkel' },
+];
+
+/** Spieler, Ansicht und Zurücksetzen. */
+export default function SettingsScreen() {
+  const { state, reset, setAppearance } = useGame();
   const theme = useTheme();
   return (
-    <Page>
+    <Page title="Einstellungen">
+      <SectionTitle>Spieler</SectionTitle>
       <View style={styles.grid}>
         {state.names.map((_, player) => (
           <Pressable
             key={player}
             accessibilityRole="button"
             accessibilityLabel={`${playerName(state, player)}, ${pointsLabel(totalScore(state.log, player))}`}
-            onPress={() => router.push({ pathname: '/players/[id]', params: { id: player } })}
+            onPress={() => router.push({ pathname: '/settings/[id]', params: { id: player } })}
             style={({ pressed }) => [styles.tile, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
-            <Avatar player={player} size={84} />
+            <Avatar player={player} size={68} />
             <View style={styles.name}>
               <Text numberOfLines={1} style={[type.headline, { color: theme.text, flexShrink: 1 }]}>
                 {playerName(state, player)}
@@ -34,6 +42,14 @@ export default function PlayersScreen() {
         ))}
       </View>
       <Footnote>Tippt auf einen Avatar, um den Namen zu ändern oder den Fortschritt zu sehen.</Footnote>
+
+      <SectionTitle>Ansicht</SectionTitle>
+      <Segments
+        options={APPEARANCES.map((a) => a.label)}
+        value={APPEARANCES.findIndex((a) => a.value === state.appearance)}
+        onChange={(i) => setAppearance(APPEARANCES[i].value)}
+      />
+      <Footnote>„Automatisch“ richtet sich nach der Einstellung eures iPhones.</Footnote>
 
       {state.pinResets.length > 0 && (
         <>
@@ -73,5 +89,5 @@ export default function PlayersScreen() {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   name: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
-  tile: { width: '48.3%', alignItems: 'center', gap: 4, paddingVertical: 18, paddingHorizontal: 8, borderRadius: 20, borderCurve: 'continuous' },
+  tile: { width: '31.6%', alignItems: 'center', gap: 4, paddingVertical: 14, paddingHorizontal: 6, borderRadius: 20, borderCurve: 'continuous' },
 });

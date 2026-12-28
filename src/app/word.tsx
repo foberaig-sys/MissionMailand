@@ -15,7 +15,7 @@ import { haptic } from '../ui/haptics';
 import { Symbol } from '../ui/Symbol';
 import { type, useTheme } from '../ui/theme';
 
-/** Auslosung des verbotenen Worts. Das Handy geht reihum, dazwischen ist nie ein Wort zu sehen. */
+/** Auslosung des Tabuworts. Das Handy geht reihum, dazwischen ist nie ein Wort zu sehen. */
 export default function WordScreen() {
   const { state, submitWord, castVote, restartBallot } = useGame();
   const theme = useTheme();
@@ -41,7 +41,7 @@ export default function WordScreen() {
 
   if (!state.plan[day].includes('word') || !isOpen(state, day, now)) {
     return (
-      <Sheet title="Verbotenes Wort">
+      <Sheet title="Tabu">
         <View style={styles.center}>
           {title('Noch gesperrt')}
           {text(`Die Auslosung öffnet am ${DAYS[day].label} um Mitternacht.`)}
@@ -54,7 +54,7 @@ export default function WordScreen() {
   const result = state.done[partSteps(day, 'word', 'start')[0].id];
   if (result && !result.skipped && chosen) {
     return (
-      <Sheet title={`Verbotenes Wort · ${DAYS[day].label}`} footer={<Button label="Fertig" onPress={dismiss} />} close="Schließen">
+      <Sheet title={`Tabu · ${DAYS[day].label}`} footer={<Button label="Fertig" onPress={dismiss} />} close="Schließen">
         <View accessible accessibilityLiveRegion="polite" style={[styles.result, { backgroundColor: theme.sun }]}>
           <Symbol name="exclamationmark.bubble.fill" size={44} color={theme.onSun} />
           <Text style={[type.headline, { color: theme.onSun }]}>Heute verboten</Text>
@@ -63,7 +63,7 @@ export default function WordScreen() {
           </Text>
           {chosen.origin && <Text style={[type.subhead, styles.text, { color: theme.onSun }]}>{originText(chosen.origin)}</Text>}
         </View>
-        <Footnote>Ab jetzt zählt jeder Verstoß. Tragt ihn unter „Verbotenes Wort“ ein.</Footnote>
+        <Footnote>Ab jetzt zählt jeder Verstoß. Tragt ihn unter „Tabu“ ein.</Footnote>
       </Sheet>
     );
   }
@@ -148,7 +148,7 @@ function Write({ onSubmit }: { onSubmit: (word: string) => void }) {
         value={word}
       />
       <Button label="Abgeben" disabled={!sameWordKey(word)} onPress={() => onSubmit(word)} />
-      <Footnote>Niemand erfährt, welches Wort von dir ist. Schreibt jemand dasselbe, ist es sofort das verbotene Wort.</Footnote>
+      <Footnote>Niemand erfährt, welches Wort von dir ist. Schreibt jemand dasselbe, ist es sofort das Tabuwort.</Footnote>
     </View>
   );
 }

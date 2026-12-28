@@ -48,7 +48,7 @@ export default function PlanScreen() {
   );
 
   return (
-    <Sheet title="Roter Faden">
+    <Sheet title="Quest bearbeiten">
       <Text style={[type.body, { color: theme.secondary, paddingHorizontal: 4 }]}>
         Mit den Pfeilen verschiebt ihr eine Challenge. Am Rand eines Tages wandert sie in den nächsten.
       </Text>
@@ -105,7 +105,7 @@ export default function PlanScreen() {
           </View>
         );
       })}
-      <Footnote>Geheimmission und Verbotenes Wort beginnen immer am Morgen und werden am Abend aufgelöst. The Race und das Finale gibt es nur einmal.</Footnote>
+      <Footnote>Geheimmission und Tabu beginnen immer am Morgen und werden am Abend aufgelöst. The Race und das Finale gibt es nur einmal.</Footnote>
       <Button
         label={isDefaultPlan(plan) ? 'Standard ist eingestellt' : 'Standard wiederherstellen'}
         kind="secondary"

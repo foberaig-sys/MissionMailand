@@ -10,8 +10,8 @@ import { haptic } from './haptics';
 import { Symbol } from './Symbol';
 import { GUTTER, type, useTheme } from './theme';
 
-/** Stapel eines Tabs mit nativer Titelleiste (großer Titel, der beim Scrollen schrumpft). */
-export function TabStack({ title, children }: PropsWithChildren<{ title: string }>) {
+/** Stapel eines Tabs. Die erste Seite zeigt ihren Titel selbst, siehe `Page`. */
+export function TabStack({ children }: PropsWithChildren) {
   const theme = useTheme();
   return (
     <Stack
@@ -22,25 +22,39 @@ export function TabStack({ title, children }: PropsWithChildren<{ title: string 
         headerStyle: { backgroundColor: theme.background },
         contentStyle: { backgroundColor: theme.background },
       }}>
-      <Stack.Screen name="index" options={{ title, headerLargeTitleEnabled: true }} />
+      <Stack.Screen name="index" options={{ headerShown: false }} />
       {children}
     </Stack>
   );
 }
 
-/** Scrollende Seite unter einer nativen Titelleiste. */
-export function Page({ children }: PropsWithChildren) {
+/** Scrollende Seite. Mit `title` steht oben ein großer Titel, der beim Scrollen stehen bleibt. */
+export function Page({ title, children }: PropsWithChildren<{ title?: string }>) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [scrolled, setScrolled] = useState(false);
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.page}
-      automaticallyAdjustKeyboardInsets
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
+    // Umgekehrte Reihenfolge: iOS sucht die Scrollfläche als erstes Element, etwa für „Tab antippen = nach oben“.
+    <View style={{ flex: 1, flexDirection: 'column-reverse', backgroundColor: theme.background }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.page}
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={32}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)}>
+        {children}
+      </ScrollView>
+      {title && (
+        <View style={[styles.pageTitle, { paddingTop: insets.top + 8, borderBottomColor: scrolled ? theme.separator : 'transparent' }]}>
+          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[type.largeTitle, { color: theme.text }]}>
+            {title}
+          </Text>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -301,6 +315,7 @@ export function HowTo({ steps }: { steps: readonly string[] }) {
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 32 },
+  pageTitle: { paddingHorizontal: GUTTER + 4, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER + 4, paddingTop: 14, paddingBottom: 4 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: GUTTER, paddingTop: 12, gap: 8 },
   sectionTitle: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 28, marginBottom: 10, paddingHorizontal: 4 },

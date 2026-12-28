@@ -94,6 +94,7 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
     names: ['A', '', '', '', '', 'F'],
     plan: [['race'], [], ['object', 'mission'], ['word', 'final']],
     language: 'en',
+    appearance: 'dark',
     log: [entry(5, 'race-win')],
     swaps: { 5: 0 },
     pins: { 5: '0123' },
@@ -111,6 +112,7 @@ test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', 
     names: 'x',
     plan: [['race'], 'x'],
     language: 'fr',
+    appearance: 'rosa',
     log: [null, entry(9, 'race-win'), entry(0, 'wisdom-1')],
     swaps: { 9: 0, 1: 7 },
     pins: { 0: '12', 1: 1234, 9: '1234' },
@@ -235,7 +237,7 @@ test('Reste vom Vorabend kommen bis Mittag zuerst dran', () => {
   assert.equal(kindAt(new Date(2026, 11, 31, 13)), '1 draw');
 });
 
-test('Verbotenes Wort zählt Verstöße', () => {
+test('Tabu zählt Verstöße', () => {
   let state = plan.setWord(real(), 1, ' super ');
   assert.deepEqual(plan.mostViolations(state, 1), []);
   state = plan.countViolation(plan.countViolation(state, 1, 2, 1), 1, 4, 1);

@@ -1,13 +1,14 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
+import { Appearance, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // Meldet die Standort-Aufgabe schon beim Start der App an, damit eine laufende Aufzeichnung weitergeht.
 import '../race/store';
-import { GameProvider } from '../store';
-import { useTheme } from '../ui/theme';
+import { GameProvider, useGame } from '../store';
+import { useDark, useTheme } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -23,12 +24,18 @@ export default function RootLayout() {
 
 function Root() {
   const theme = useTheme();
+  const dark = useDark();
+  const { appearance } = useGame().state;
+  // Damit auch Tableiste, Dialoge und Tastatur der gewählten Ansicht folgen.
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') Appearance.setColorScheme(appearance === 'auto' ? 'unspecified' : appearance);
+  }, [appearance]);
   useEffect(() => {
     void SplashScreen.hideAsync();
   }, []);
   return (
     <>
-      <StatusBar style="auto" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="challenge" options={{ presentation: 'modal' }} />

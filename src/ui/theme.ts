@@ -1,5 +1,7 @@
 import { useColorScheme, type TextStyle } from 'react-native';
 
+import { useGame } from '../store';
+
 // Flächen und Schrift folgen den iOS-Systemfarben. Zwei Markenfarben mit fester Bedeutung:
 // Rot = der rote Faden (und Links), Gelb = hier geht es weiter.
 const light = {
@@ -30,7 +32,14 @@ const dark: typeof light = {
 
 export type Theme = typeof light;
 
-export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
+/** Dunkel laut Einstellung in der App, sonst laut System. */
+export function useDark(): boolean {
+  const { appearance } = useGame().state;
+  const system = useColorScheme();
+  return (appearance === 'auto' ? system : appearance) === 'dark';
+}
+
+export const useTheme = (): Theme => (useDark() ? dark : light);
 
 /** iOS-Textstile (San Francisco). Größen wachsen mit der Schriftgröße aus den Einstellungen. */
 export const type = {

@@ -79,13 +79,13 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
     ],
   },
   word: {
-    title: 'Verbotenes Wort',
+    title: 'Tabu',
     points: '−1',
     symbol: 'exclamationmark.bubble.fill',
     background: true,
     how: [
       'Gebt das Handy am Morgen reihum weiter. Jeder schreibt heimlich ein Wort, das heute niemand sagen soll.',
-      'Ist ein Wort doppelt, ist es sofort das verbotene Wort.',
+      'Ist ein Wort doppelt, ist es sofort das Tabuwort.',
       'Ist keines doppelt, geht das Handy noch einmal herum. Jeder stimmt für ein fremdes Wort. Wer es geschrieben hat, steht nicht dabei. Bei Gleichstand entscheidet das Los.',
       'Zählt jeden Verstoß hier mit.',
       'Wer am Abend die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen.',
@@ -196,7 +196,7 @@ export function stepTitle(state: GameState, step: Step): string {
     case 'race':
       return 'Zwei Teams, ein Ziel';
     case 'word':
-      return step.part === 'start' ? 'Lost das verbotene Wort aus' : 'Wer hatte die meisten Verstöße?';
+      return step.part === 'start' ? 'Lost das Tabuwort aus' : 'Wer hatte die meisten Verstöße?';
     case 'final':
       return 'Kürt den Sieger';
   }

@@ -89,7 +89,7 @@ export const CATEGORIES: readonly { id: CategoryId; name: string; title: string;
   { id: 'mission', name: 'Missionen', title: 'Geheimmission', max: 4, min: 0 },
   { id: 'expose', name: 'Enttarnen', title: 'Enttarnen', max: 3, min: -3 },
   { id: 'object', name: 'Paranoia', title: 'Paranoia', max: 0, min: -3 },
-  { id: 'word', name: 'Wort', title: 'Verbotenes Wort', max: 0, min: -3 },
+  { id: 'word', name: 'Tabu', title: 'Tabu', max: 0, min: -3 },
   { id: 'race', name: 'The Race', title: 'The Race', max: 1, min: 0 },
 ];
 
@@ -107,12 +107,12 @@ export const EVENTS: readonly ScoreEvent[] = [
 ];
 
 export const RULES: readonly { title: string; points?: string; text: string }[] = [
-  { title: 'Das Maximum pro Challenge', text: 'Pro Person zählt jede Challenge über die ganze Reise nur bis zu einem Maximum: Missionen bis +4, Enttarnen bis +3 oder −3, The Race bis +1, Paranoia und Wort bis −3. Beispiel: Wer fünf Leute enttarnt, bekommt trotzdem nur 3 Punkte. Die App rechnet das selbst.' },
+  { title: 'Das Maximum pro Challenge', text: 'Pro Person zählt jede Challenge über die ganze Reise nur bis zu einem Maximum: Missionen bis +4, Enttarnen bis +3 oder −3, The Race bis +1, Paranoia und Tabu bis −3. Beispiel: Wer fünf Leute enttarnt, bekommt trotzdem nur 3 Punkte. Die App rechnet das selbst.' },
   { title: 'Geheimmission', points: '+1, schwere +2', text: 'Zeit bis zum Abendessen. Jeder bekommt je eine leichte, mittlere und schwere und am letzten Tag noch eine leichte. Wer enttarnt wird, bekommt für die Mission nichts.' },
   { title: 'Enttarnen', points: '+1 oder −1', text: 'Wer eine Mission aufdeckt, bekommt immer 1 Punkt, egal wie schwer sie war. Dafür muss er grob sagen, was der andere tun sollte. Jeder hat 2 Anschuldigungen pro Tag, eine falsche kostet 1 Punkt.' },
   { title: 'Mission tauschen', text: 'Einmal pro Reise. Die Ersatzmission zählt immer 1 Punkt.' },
   { title: 'Paranoia', points: '−1', text: 'Wer das verfluchte Objekt beim Abendessen bei sich hat, verliert 1 Punkt.' },
-  { title: 'Verbotenes Wort', points: '−1', text: 'Jeder schreibt am Morgen heimlich ein Wort. Ein doppeltes gilt sofort, sonst stimmt ihr anonym ab. Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
+  { title: 'Tabu', points: '−1', text: 'Jeder schreibt am Morgen heimlich ein Wort. Ein doppeltes gilt sofort, sonst stimmt ihr anonym ab. Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
   { title: 'The Race', points: '+1', text: 'Zwei Teams zu dritt fahren je drei Sehenswürdigkeiten an und nehmen dort falsche Stadtführungen auf. Danach geht es für beide zum selben Zielort. Jede Person im schnelleren Team bekommt 1 Punkt.' },
   { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten findet ihr unter „Sidequests“. Sie laufen nur zum Spaß und ändern nichts am Punktestand.' },
   { title: 'Finale', text: 'Bei Gleichstand entscheidet ein Fremder, wer sympathischer wirkt. Der Letzte nimmt das verfluchte Objekt mit nach Hause.' },

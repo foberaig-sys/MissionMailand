@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 import { castVote, restartBallot, submitWord } from './game/ballot';
 import * as game from './game/game';
-import type { GameState, Language, StepResult } from './game/game';
+import type { Appearance, GameState, Language, StepResult } from './game/game';
 import { completeStep, countViolation, resumeChallenge, setPlan, skipChallenge, undoStep, type Kind, type Plan, type Step } from './game/plan';
 
 const KEY = 'mission-mailand-1';
@@ -23,6 +23,7 @@ type Store = {
   resumeChallenge: (day: number, kind: Kind) => void;
   setPlan: (plan: Plan) => void;
   setLanguage: (language: Language) => void;
+  setAppearance: (appearance: Appearance) => void;
   submitWord: (day: number, player: number, word: string) => void;
   castVote: (day: number, player: number, choice: number) => void;
   restartBallot: (day: number) => void;
@@ -105,6 +106,7 @@ export function GameProvider({ children }: PropsWithChildren) {
       resumeChallenge: (day, kind) => update((s) => resumeChallenge(s, day, kind)),
       setPlan: (plan) => update((s) => setPlan(s, plan)),
       setLanguage: (language) => update((s) => ({ ...s, language })),
+      setAppearance: (appearance) => update((s) => ({ ...s, appearance })),
       // Das Los außerhalb ziehen: `update` darf React mehrfach ausführen.
       submitWord: (day, player, word) => {
         const random = Math.random();

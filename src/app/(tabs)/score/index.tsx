@@ -14,7 +14,7 @@ export default function ScoreScreen() {
   const theme = useTheme();
 
   return (
-    <Page>
+    <Page title="Punkte">
       <Card inset={92}>
         {standings(state.log).map(({ player, rank, total }) => (
           <Row
@@ -34,7 +34,7 @@ export default function ScoreScreen() {
             }
             trailing={<Points value={total < 0 ? signed(total) : `${total}`} />}
             chevron
-            onPress={() => router.push({ pathname: '/players/[id]', params: { id: player } })}
+            onPress={() => router.push({ pathname: '/settings/[id]', params: { id: player } })}
           />
         ))}
       </Card>

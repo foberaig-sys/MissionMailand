@@ -120,7 +120,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                   onPress={() =>
                     confirm(
                       `PIN von ${name} löschen?`,
-                      'Danach lässt sich eine neue festlegen. Im Tab „Spieler“ sehen alle, wann sie gelöscht wurde.',
+                      'Danach lässt sich eine neue festlegen. Im Tab „Einstellungen“ sehen alle, wann sie gelöscht wurde.',
                       'Löschen',
                       () => {
                         forgetPin(player);

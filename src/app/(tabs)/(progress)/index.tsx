@@ -49,14 +49,14 @@ export default function ProgressScreen() {
   const x = (left: boolean) => (left ? EDGE : width - EDGE);
 
   return (
-    <Page>
+    <Page title="Fortschritt">
       <NextStep guide={guide} onOpen={open} />
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push('/plan')}
         style={({ pressed }) => [styles.edit, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
         <Symbol name="slider.horizontal.3" size={20} color={theme.thread} />
-        <Text style={[type.headline, { color: theme.text, flex: 1 }]}>Roten Faden anpassen</Text>
+        <Text style={[type.headline, { color: theme.text, flex: 1 }]}>Quest bearbeiten</Text>
         <Text style={[type.subhead, { color: theme.secondary }]}>{isDefaultPlan(state.plan) ? 'Standard' : 'Eigener'}</Text>
         <Symbol name="chevron.right" size={13} color={theme.secondary} />
       </Pressable>

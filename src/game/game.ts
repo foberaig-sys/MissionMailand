@@ -34,13 +34,16 @@ export type StepResult = {
   players?: number[];
 };
 
-/** Wie das verbotene Wort zustande kam: `count` Nennungen oder Stimmen, bei Gleichstand per Los. */
+/** Wie das Tabuwort zustande kam: `count` Nennungen oder Stimmen, bei Gleichstand per Los. */
 export type WordOrigin = { by: 'double' | 'votes'; count: number; lot: boolean };
 
 /** Laufende Auslosung, je Platz: das eigene Wort und der Platz, für dessen Wort gestimmt wurde. */
 export type Ballot = { words: (string | null)[]; votes: (number | null)[] };
 
 export type Language = 'it' | 'en';
+
+/** Hell, dunkel oder wie im System eingestellt. */
+export type Appearance = 'auto' | 'light' | 'dark';
 
 export type Phase = 'test' | 'real';
 
@@ -52,6 +55,7 @@ export type GameState = {
   plan: Plan;
   /** Sprache der Straßenumfragen. */
   language: Language;
+  appearance: Appearance;
   log: LogEntry[];
   /** Platz → Tag, an dem getauscht wurde. */
   swaps: Record<number, number>;
@@ -62,7 +66,7 @@ export type GameState = {
   pinResets: { player: number; at: number }[];
   /** Erledigte Spielschritte. */
   done: Record<string, StepResult>;
-  /** Tag → verbotenes Wort und gezählte Verstöße je Platz. */
+  /** Tag → Tabuwort und gezählte Verstöße je Platz. */
   words: Record<number, { word: string; counts: number[]; origin?: WordOrigin }>;
   /** Tag → laufende Auslosung. Wird gelöscht, sobald das Wort feststeht. */
   ballots: Record<number, Ballot>;
@@ -75,6 +79,7 @@ export const emptyState = (): GameState => ({
   names: Array(PLAYER_COUNT).fill(''),
   plan: DEFAULT_PLAN,
   language: 'it',
+  appearance: 'auto',
   log: [],
   swaps: {},
   pins: {},
@@ -86,8 +91,8 @@ export const emptyState = (): GameState => ({
   side: [],
 });
 
-/** Startet das echte Spiel: Namen, roter Faden und Sprache bleiben aus dem Test erhalten. */
-export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, plan: state.plan, language: state.language });
+/** Startet das echte Spiel: Namen, roter Faden, Sprache und Ansicht bleiben aus dem Test erhalten. */
+export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, plan: state.plan, language: state.language, appearance: state.appearance });
 
 export const gameHasStarted = (now: Date) => now >= GAME_START;
 
@@ -123,7 +128,7 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, plan, language, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
+  const { phase, names, plan, language, appearance, log, swaps, pins, pinFails, pinResets, done, words, ballots, side } = data as Record<string, unknown>;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
@@ -132,6 +137,7 @@ export function parseState(raw: string | null, now: Date): GameState {
   if (Array.isArray(names)) state.names = state.names.map((_, i) => (typeof names[i] === 'string' ? names[i] : ''));
   state.plan = parsePlan(plan);
   if (language === 'en') state.language = language;
+  if (appearance === 'light' || appearance === 'dark') state.appearance = appearance;
   if (Array.isArray(log)) {
     state.log = log
       .filter((x) => !!x && typeof x.id === 'string' && isIndex(x.player, PLAYER_COUNT) && eventById.has(x.event))

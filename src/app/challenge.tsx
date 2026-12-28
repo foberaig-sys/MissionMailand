@@ -215,7 +215,7 @@ function Order({ day, part, active, onChoose }: { day: number; part: Part; activ
   );
 }
 
-/** Strichliste fürs verbotene Wort. Lässt sich jederzeit nebenbei führen. */
+/** Strichliste fürs Tabuwort. Lässt sich jederzeit nebenbei führen. */
 function Tally({ day }: { day: number }) {
   const { state, countViolation } = useGame();
   const theme = useTheme();

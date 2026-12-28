@@ -1,4 +1,4 @@
-// Auslosung des verbotenen Worts: Erst schreibt jede Person heimlich ein Wort. Ist eines doppelt, gilt es sofort.
+// Auslosung des Tabuworts: Erst schreibt jede Person heimlich ein Wort. Ist eines doppelt, gilt es sofort.
 // Sonst stimmt jede Person für ein fremdes Wort ab. Wer welches Wort geschrieben hat, zeigt die App nie.
 import { PLAYER_COUNT, type Ballot, type GameState, type WordOrigin } from './game';
 import { completeStep, partSteps, setWord } from './plan';

@@ -12,7 +12,7 @@ export default function SidequestsScreen() {
   const { state } = useGame();
   const theme = useTheme();
   return (
-    <Page>
+    <Page title="Sidequests">
       <View style={{ gap: 12 }}>
         {SIDEQUESTS.map((group) => {
           const done = group.quests.filter((q) => state.side.includes(q.id)).length;
