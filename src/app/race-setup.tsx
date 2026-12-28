@@ -11,7 +11,7 @@ import { haptic } from '../ui/haptics';
 import { Symbol } from '../ui/Symbol';
 import { type, useTheme } from '../ui/theme';
 
-/** Vorbereitung für beide Teams: Namen, Personen, Startpunkt und Ziele. */
+/** Vorbereitung für beide Teams: Namen, Personen, Startpunkt, Stationen und Zielpunkt. */
 export default function RaceSetupScreen() {
   const { state, setName } = useGame();
   const { setup } = useRace();
@@ -89,12 +89,12 @@ export default function RaceSetupScreen() {
             {t.stops.map((stop, n) =>
               place(
                 `${i}-${n}`,
-                `Ziel ${n + 1}`,
+                `Station ${n + 1}`,
                 stop,
                 n > 0 && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Ziel ${n + 1} von ${teamName(setup, i)} nach vorne`}
+                    accessibilityLabel={`Station ${n + 1} von ${teamName(setup, i)} nach vorne`}
                     hitSlop={6}
                     onPress={() => {
                       haptic.select();
@@ -109,6 +109,9 @@ export default function RaceSetupScreen() {
           </Card>
         </View>
       ))}
+
+      <SectionTitle>Zielpunkt</SectionTitle>
+      <Card inset={54}>{place('finish', 'Für beide Teams, nach der dritten Station', setup.finish)}</Card>
 
       <SectionTitle>Zweites Handy</SectionTitle>
       <Footnote>Schickt die Vorbereitung ans andere Handy und fügt den Text dort hier ein. So müsst ihr nichts doppelt eingeben.</Footnote>

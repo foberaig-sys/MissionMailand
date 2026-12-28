@@ -7,6 +7,7 @@ const T = 1_800_000_000_000;
 const place = (name: string, lat: number, lon: number): race.Place => ({ name, lat, lon });
 const setup: race.RaceSetup = {
   start: place('Start', 45.4642, 9.19),
+  finish: place('Ziel', 45.4705, 9.21),
   teams: [
     { name: 'Rot', players: [0, 2, 4], stops: [place('A', 45.4705, 9.1795), place('B', 45.4781, 9.1727), place('C', 45.4521, 9.1763)] },
     { name: '', players: [1, 3, 5], stops: [place('D', 45.46, 9.2), null, place('F', 45.45, 9.21)] },
@@ -16,8 +17,8 @@ const options = { phase: 'real', team: 0, gps: true, simulated: false } as const
 const min = 60_000;
 
 test('Vorbereitung: meldet Fehlendes und übersteht Teilen und Einfügen', () => {
-  assert.deepEqual(race.missing(setup), ['Team 2: 1 Ziel']);
-  assert.equal(race.missing(race.emptySetup()).length, 3);
+  assert.deepEqual(race.missing(setup), ['Team 2: 1 Station']);
+  assert.equal(race.missing(race.emptySetup()).length, 4);
   assert.deepEqual(race.parseSetup(JSON.stringify(setup)), setup);
   assert.deepEqual(race.parseSetup(`Hier: ${JSON.stringify(setup)} Bis gleich!`), setup);
   assert.equal(race.parseSetup('Quatsch'), null);
@@ -28,7 +29,7 @@ test('Vorbereitung: meldet Fehlendes und übersteht Teilen und Einfügen', () =>
   assert.equal(odd.teams[1].stops[0], null);
 });
 
-test('Ganzes Spiel: Uhr pausiert genau 1:30 je Aufnahme, Endzeit steht mit der dritten Ankunft', () => {
+test('Ganzes Spiel: Uhr pausiert genau 1:30 je Aufnahme, Endzeit steht am Zielpunkt', () => {
   let run = race.newRun(setup, options, T - race.COUNTDOWN_MS);
   assert.deepEqual([...run.guides].sort(), [0, 2, 4]);
   assert.deepEqual(race.stageOf(run, T - 1000), { kind: 'countdown', left: 1000 });
@@ -55,12 +56,18 @@ test('Ganzes Spiel: Uhr pausiert genau 1:30 je Aufnahme, Endzeit steht mit der d
   assert.equal(race.totalTime(run, T + 25 * min), 22 * min);
   run = race.finishRecording(run, 1, T + 25 * min);
   run = race.arrive(run, 2, T + 33 * min, null, false);
-  assert.deepEqual(race.legTimes(run, T + 99 * min), [10 * min, 10 * min, 10 * min]);
-  assert.equal(race.totalTime(run, T + 99 * min), 30 * min);
-  assert.equal(race.stageOf(run, T + 34 * min).kind, 'guide');
-  run = race.finishRecording(run, 2, T + 35 * min);
-  assert.equal(race.stageOf(run, T + 35 * min).kind, 'result');
-  assert.deepEqual(run.arrivals.map((a) => !!a.forced), [false, true, false]);
+  // Auch nach der dritten Station: Pause, dann weiter zum Zielpunkt.
+  assert.equal(race.finished(run), false);
+  run = race.finishRecording(run, 2, T + 34 * min);
+  assert.deepEqual(race.stageOf(run, T + 34 * min), { kind: 'guide', index: 2, pauseLeft: 30_000, recorded: true });
+  assert.deepEqual(race.stageOf(run, T + 34.5 * min), { kind: 'travel', index: 3 });
+  run = race.arrive(run, 3, T + 39.5 * min, 10, false);
+  assert.equal(race.finished(run), true);
+  assert.equal(race.stageOf(run, T + 39.5 * min).kind, 'result');
+  assert.equal(race.arrive(run, 3, T + 40 * min, 10, false), run);
+  assert.deepEqual(race.legTimes(run, T + 99 * min), [10 * min, 10 * min, 10 * min, 5 * min]);
+  assert.equal(race.totalTime(run, T + 99 * min), 35 * min);
+  assert.deepEqual(run.arrivals.map((a) => !!a.forced), [false, true, false, false]);
 });
 
 test('Weg: ungenaue Punkte fallen weg, der Sprung nach der U-Bahn bleibt als Lücke', () => {
@@ -95,19 +102,19 @@ test('Simulierter Weg erzeugt je Abschnitt eine Lücke; ohne GPS bleibt die Luft
   let run = race.newRun(setup, { ...options, simulated: true }, T - race.COUNTDOWN_MS);
   let track: race.TrackPoint[] = [];
   let now = T;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < race.LEG_COUNT; i++) {
     for (; now < race.legStart(run, i) + 21_000; now += 500) {
       const point = race.simulatedPoint(setup, run, now);
       if (point) track = race.addPoints(run, track, [point]);
     }
-    assert.ok(race.distanceTo(setup.teams[0].stops[i]!, track[track.length - 1], now)! < 5);
+    assert.ok(race.distanceTo(race.targetsOf(setup, 0)[i], track[track.length - 1], now)! < 5);
     run = race.arrive(run, i, now, 0, false);
     run = race.finishRecording(run, i, now + 1000);
   }
   const legs = race.legSegments(setup, run, track);
-  assert.equal(legs.length, 3);
+  assert.equal(legs.length, 4);
   for (const leg of legs) assert.equal(leg.filter((s) => s.gap).length, 1);
-  assert.deepEqual(race.legSegments(setup, run, []).map((l) => l.map((s) => s.gap)), [[true], [true], [true]]);
+  assert.deepEqual(race.legSegments(setup, run, []).map((l) => l.map((s) => s.gap)), [[true], [true], [true], [true]]);
 });
 
 test('Zeiten und Entfernungen lesbar', () => {

@@ -80,7 +80,7 @@ Apple den ersten Build, das kann Tage dauern.
 - Gespielt wird mit **einem gemeinsamen Handy**, das reihum geht. Handys gleichen sich nicht untereinander ab.
   Nur bei „The Race“ braucht jedes Team ein eigenes iPhone mit dieser App.
 - Die Missionen hängen am Platz (Person 1 bis 6), nicht am Namen.
-- Die erste Seite zeigt immer den nächsten Schritt. Bis 12 Uhr kommen zuerst offene Schritte vom Vorabend dran.
+- Die Startseite „Fortschritt“ zeigt oben die aktuelle Quest und darunter alle Challenges. Bis 12 Uhr kommen zuerst offene Schritte vom Vorabend dran.
 - **Testmodus:** Bis zum 30.12. um Mitternacht sind alle Tage offen und zeigen Testmissionen. Dann startet das
   echte Spiel von selbst und löscht Punkte, Fortschritt, Tausche und PINs aus dem Test. Die Namen bleiben.
 - **PIN:** Beim ersten Öffnen legt jede Person 4 Ziffern fest. Nach 5 falschen Versuchen ist der Platz 1 Minute
@@ -91,8 +91,8 @@ Apple den ersten Build, das kann Tage dauern.
 
 ## The Race
 
-1. **Vorbereiten:** Auf der ersten Seite zum 31.12. wischen, „The Race“ → „The Race öffnen“ → „Vorbereitung“. Startpunkt, Teams und je
-   3 Ziele eintragen. Das bleibt gespeichert, auch wenn am 30.12. das echte Spiel startet.
+1. **Vorbereiten:** Auf der Startseite „The Race“ antippen → „The Race öffnen“ → „Vorbereitung“. Startpunkt, Teams, je
+   3 Stationen und den gemeinsamen Zielpunkt eintragen. Das bleibt gespeichert, auch wenn am 30.12. das echte Spiel startet.
 2. **Zweites iPhone:** App genauso installieren. „Vorbereitung teilen“, den Text ans andere Handy schicken und dort einfügen.
 3. **Fest einbauen (freiwillig):** Den geteilten Text in `src/race/preset.ts` statt `null` einsetzen. Dann hat jedes neu
    installierte Handy die Vorbereitung schon.

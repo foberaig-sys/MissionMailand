@@ -12,9 +12,9 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const FPS = 30;
 const INTRO = 1.5;
-const LEG = 5;
-const HOLD = 2.2;
-const OUTRO = 5;
+const LEG = 4.2;
+const HOLD = 1.8;
+const OUTRO = 4.5;
 const RED = '#C4261D';
 const FONT = '-apple-system, system-ui, sans-serif';
 
@@ -165,14 +165,14 @@ async function render(map: MapLibre, canvas: HTMLCanvasElement, data: VideoData,
 
     const arrived = t < INTRO ? 0 : leg + (inLeg >= LEG ? 1 : 0);
     drawStop(ctx, toScreen(start), 'S', RED);
-    stops.forEach((stop, i) => i < arrived && drawStop(ctx, toScreen(stop), String(i + 1), '#1D1608'));
+    stops.forEach((stop, i) => i < arrived && (data.stops[i].guide ? drawStop(ctx, toScreen(stop), String(i + 1), '#1D1608') : drawStop(ctx, toScreen(stop), 'Z', RED)));
     if (out === 0) drawHead(ctx, toScreen(head));
 
     drawTop(ctx, data.team);
     if (t < INTRO) drawCard(ctx, 'Start', data.start.name, '', clamp(t / 0.3));
     else if (t < outroFrom && inLeg >= LEG) {
       const stop = data.stops[leg];
-      drawCard(ctx, `Station ${leg + 1} · ${stop.time}`, stop.name, `Führung: ${stop.guide}`, clamp((inLeg - LEG) / 0.25));
+      drawCard(ctx, `${stop.guide ? `Station ${leg + 1}` : 'Ziel'} · ${stop.time}`, stop.name, stop.guide ? `Führung: ${stop.guide}` : '', clamp((inLeg - LEG) / 0.25));
     } else if (t >= outroFrom) drawCard(ctx, data.team, data.total, 'Gesamtzeit ohne Aufnahmen', clamp((t - outroFrom - 1) / 0.4), true);
     drawAttribution(ctx);
     await onFrame(frame, count);

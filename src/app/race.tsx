@@ -81,6 +81,7 @@ function Lobby() {
     <Sheet
       title="The Race"
       close="Schließen"
+      fullScreen
       footer={
         complete && playable && location !== 'unknown' && location !== 'denied' ? (
           <>
@@ -95,7 +96,7 @@ function Lobby() {
       <Card>
         <Row
           title={complete ? 'Alles eingetragen' : 'Noch nicht fertig'}
-          subtitle={complete ? `Start: ${setup.start!.name}` : `Es fehlt: ${gaps.join(', ')}`}
+          subtitle={complete ? `Von ${setup.start!.name} bis ${setup.finish!.name}` : `Es fehlt: ${gaps.join(', ')}`}
           leading={<Symbol name={complete ? 'checkmark.circle.fill' : 'pencil.circle.fill'} size={26} color={theme.thread} />}
           chevron
           onPress={() => router.push('/race-setup')}
@@ -148,7 +149,7 @@ function Lobby() {
 
           <SectionTitle>Ausprobieren</SectionTitle>
           <Button label="Mit simuliertem Weg testen" kind="secondary" onPress={() => start(true)} />
-          <Footnote>Fährt eure Ziele in je 20 Sekunden ab, samt U-Bahn-Lücke. Die Pausen dauern dabei nur 10 Sekunden.</Footnote>
+          <Footnote>Fährt alle Stationen und den Zielpunkt in je 20 Sekunden ab, samt U-Bahn-Lücke. Die Pausen dauern dabei nur 10 Sekunden.</Footnote>
         </>
       )}
     </Sheet>
@@ -182,7 +183,7 @@ function Game({ run }: { run: race.Run }) {
   const [following, setFollowing] = useState(false);
   const now = useTick(!race.finished(run) || race.stageOf(run, Date.now()).kind !== 'result');
   const stage = race.stageOf(run, now);
-  const stops = setup.teams[run.team].stops as race.Place[];
+  const stops = useMemo(() => race.targetsOf(setup, run.team), [setup, run.team]);
   const name = (player: number) => race.personName(setup, state.names, player);
   useSimulation();
 
@@ -291,7 +292,7 @@ function Game({ run }: { run: race.Run }) {
               <Text style={[type.body, { color: theme.secondary, textAlign: 'center' }]}>Mindestens 1 Minute, mit der normalen Kamera.</Text>
               {stage.recorded ? (
                 <Text style={[type.headline, { color: theme.text, textAlign: 'center' }]}>
-                  Das nächste Ziel erscheint in {race.formatTime(stage.pauseLeft + 999)}
+                  {stage.index === race.STOP_COUNT - 1 ? 'Der Zielpunkt' : 'Die nächste Station'} erscheint in {race.formatTime(stage.pauseLeft + 999)}
                 </Text>
               ) : (
                 <Button
@@ -326,13 +327,13 @@ function Game({ run }: { run: race.Run }) {
             </Text>
             <Text style={[type.subhead, { color: theme.secondary, flex: 1, textAlign: 'right' }]}>
               {stage.kind === 'guide'
-                ? race.finished(run)
-                  ? 'Endzeit steht fest'
-                  : stage.pauseLeft > 0
-                    ? `Pause noch ${race.formatTime(stage.pauseLeft + 999)}`
-                    : 'Die Uhr läuft wieder!'
+                ? stage.pauseLeft > 0
+                  ? `Pause noch ${race.formatTime(stage.pauseLeft + 999)}`
+                  : 'Die Uhr läuft wieder!'
                 : stage.kind === 'travel'
-                  ? `Ziel ${stage.index + 1} von ${race.STOP_COUNT}`
+                  ? stage.index < race.STOP_COUNT
+                    ? `Station ${stage.index + 1} von ${race.STOP_COUNT}`
+                    : 'Zielpunkt für beide Teams'
                   : 'Gleich geht es los'}
             </Text>
           </View>
@@ -385,17 +386,17 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
   const share = () => shareVideo().catch(() => setError('Das Teilen-Menü ließ sich nicht öffnen.'));
 
   const create = () => {
-    const end = run.arrivals[race.STOP_COUNT - 1].at;
+    const end = run.arrivals[race.LEG_COUNT - 1].at;
     const legs = race.legTimes(run, end);
     const paths = race.legSegments(setup, run, track);
     const data: VideoData = {
       team: race.teamName(setup, run.team),
       total: race.formatTime(race.totalTime(run, end)),
       start: { name: setup.start!.name, coord: [setup.start!.lon, setup.start!.lat] },
-      stops: (setup.teams[run.team].stops as race.Place[]).map((stop, i) => ({
+      stops: race.targetsOf(setup, run.team).map((stop, i) => ({
         name: stop.name,
         time: race.formatTime(legs[i]),
-        guide: name(run.guides[i]),
+        guide: i < race.STOP_COUNT ? name(run.guides[i]) : undefined,
         coord: [stop.lon, stop.lat],
         segments: paths[i],
       })),
@@ -433,9 +434,9 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
   const { setup } = useRace();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const end = run.arrivals[race.STOP_COUNT - 1].at;
+  const end = run.arrivals[race.LEG_COUNT - 1].at;
   const legs = race.legTimes(run, end);
-  const stops = setup.teams[run.team].stops as race.Place[];
+  const stops = race.targetsOf(setup, run.team);
 
   const note = ({ forced, distance }: race.Arrival) =>
     forced ? `, laut GPS ${race.formatDistance(distance!)} entfernt` : distance === null ? ', ohne GPS bestätigt' : '';
@@ -465,8 +466,16 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
           <Row
             key={i}
             title={stop.name}
-            subtitle={`Führung: ${name(run.guides[i])}${note(run.arrivals[i])}`}
-            leading={<Avatar player={run.guides[i]} size={36} />}
+            subtitle={`${i < race.STOP_COUNT ? `Führung: ${name(run.guides[i])}` : 'Zielpunkt'}${note(run.arrivals[i])}`}
+            leading={
+              i < race.STOP_COUNT ? (
+                <Avatar player={run.guides[i]} size={36} />
+              ) : (
+                <View style={styles.flag}>
+                  <Symbol name="flag.checkered" size={24} color={theme.thread} />
+                </View>
+              )
+            }
             trailing={<Text style={[type.number, { color: theme.text }]}>{race.formatTime(legs[i])}</Text>}
           />
         ))}
@@ -504,5 +513,6 @@ const styles = StyleSheet.create({
   time: { fontSize: 48, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
   total: { fontSize: 76, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -2, textAlign: 'center' },
   result: { maxHeight: '58%', flexGrow: 0 },
+  flag: { width: 36, alignItems: 'center' },
   bar: { height: 10, borderRadius: 5, overflow: 'hidden' },
 });

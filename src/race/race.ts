@@ -1,7 +1,10 @@
 // Regeln von „The Race“ ohne React und ohne Netz. Die Uhr rechnet nur mit gespeicherten Zeitpunkten,
 // stimmt also auch nach gesperrtem Handy, Absturz oder Neustart.
 
+/** Stationen je Team, an denen eine Führung aufgenommen wird. */
 export const STOP_COUNT = 3;
+/** Etappen: drei Stationen und der gemeinsame Zielpunkt. */
+export const LEG_COUNT = STOP_COUNT + 1;
 export const TEAM_SIZE = 3;
 export const COUNTDOWN_MS = 3_000;
 export const PAUSE_MS = 90_000;
@@ -21,7 +24,7 @@ const FRESH_MS = 60_000;
 export type Place = { name: string; lat: number; lon: number };
 export type Team = { name: string; players: number[]; stops: (Place | null)[] };
 /** `names`: Spielernamen je Platz, damit die Vorbereitung auf dem zweiten Handy vollständig ist. */
-export type RaceSetup = { start: Place | null; teams: [Team, Team]; names?: string[] };
+export type RaceSetup = { start: Place | null; finish: Place | null; teams: [Team, Team]; names?: string[] };
 
 export type Arrival = { at: number; distance: number | null; forced?: boolean };
 export type Run = {
@@ -43,6 +46,7 @@ export type TrackPoint = [t: number, lat: number, lon: number, accuracy: number]
 
 export const emptySetup = (): RaceSetup => ({
   start: null,
+  finish: null,
   teams: [
     { name: '', players: [0, 1, 2], stops: [null, null, null] },
     { name: '', players: [3, 4, 5], stops: [null, null, null] },
@@ -51,6 +55,9 @@ export const emptySetup = (): RaceSetup => ({
 
 export const teamName = (setup: RaceSetup, team: number) => setup.teams[team].name.trim() || `Team ${team + 1}`;
 
+/** Alle Orte eines Teams in Reihenfolge, zuletzt der gemeinsame Zielpunkt. Nur mit vollständiger Vorbereitung. */
+export const targetsOf = (setup: RaceSetup, team: number) => [...setup.teams[team].stops, setup.finish] as Place[];
+
 /** Was in der Vorbereitung noch fehlt. */
 export function missing(setup: RaceSetup): string[] {
   const list: string[] = [];
@@ -58,8 +65,9 @@ export function missing(setup: RaceSetup): string[] {
   setup.teams.forEach((team, i) => {
     if (team.players.length !== TEAM_SIZE) list.push(`${teamName(setup, i)}: 3 Personen`);
     const open = team.stops.filter((s) => !s).length;
-    if (open) list.push(`${teamName(setup, i)}: ${open} ${open === 1 ? 'Ziel' : 'Ziele'}`);
+    if (open) list.push(`${teamName(setup, i)}: ${open} ${open === 1 ? 'Station' : 'Stationen'}`);
   });
+  if (!setup.finish) list.push('Zielpunkt');
   return list;
 }
 
@@ -87,7 +95,7 @@ export function parseSetup(raw: string | null): RaceSetup | null {
       stops: Array.from({ length: STOP_COUNT }, (_, i) => toPlace(team?.stops?.[i])),
     })) as [Team, Team];
     const names = Array.isArray(data.names) ? data.names.slice(0, 6).map((n: any) => (typeof n === 'string' ? n.slice(0, 20) : '')) : undefined;
-    return { start: toPlace(data.start), teams, ...(names ? { names } : {}) };
+    return { start: toPlace(data.start), finish: toPlace(data.finish), teams, ...(names ? { names } : {}) };
   } catch {
     return null;
   }
@@ -137,9 +145,8 @@ export function stageOf(run: Run, now: number): Stage {
   if (now < run.startAt) return { kind: 'countdown', left: Math.min(COUNTDOWN_MS, run.startAt - now) };
   const last = run.arrivals.length - 1;
   if (last < 0) return { kind: 'travel', index: 0 };
-  const final = last === STOP_COUNT - 1;
+  if (last === LEG_COUNT - 1) return { kind: 'result' };
   const recorded = run.recorded.length > last;
-  if (final) return recorded ? { kind: 'result' } : { kind: 'guide', index: last, pauseLeft: 0, recorded };
   const pauseLeft = Math.max(0, Math.min(pauseMs(run), run.arrivals[last].at + pauseMs(run) - now));
   // Das nächste Ziel erscheint erst, wenn die Uhr wieder läuft. So bringt frühes Tippen keinen Vorteil.
   return recorded && pauseLeft === 0 ? { kind: 'travel', index: last + 1 } : { kind: 'guide', index: last, pauseLeft, recorded };
@@ -147,11 +154,11 @@ export function stageOf(run: Run, now: number): Stage {
 
 /** Reisezeiten je Abschnitt ohne Aufnahmepausen; der laufende Abschnitt zählt bis jetzt. */
 export function legTimes(run: Run, now: number): number[] {
-  const count = Math.min(STOP_COUNT, run.arrivals.length + 1);
+  const count = Math.min(LEG_COUNT, run.arrivals.length + 1);
   return Array.from({ length: count }, (_, i) => Math.max(0, (run.arrivals[i]?.at ?? now) - legStart(run, i)));
 }
 export const totalTime = (run: Run, now: number) => legTimes(run, now).reduce((a, b) => a + b, 0);
-export const finished = (run: Run) => run.arrivals.length === STOP_COUNT;
+export const finished = (run: Run) => run.arrivals.length === LEG_COUNT;
 
 /** Meldet die Ankunft an genau dieser Station. Doppeltes Tippen ändert nichts. */
 export function arrive(run: Run, index: number, now: number, distance: number | null, forced: boolean): Run {
@@ -177,7 +184,7 @@ export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon
 
 /** Nimmt neue Messungen auf. Verworfen werden nur ungenaue, veraltete und solche außerhalb der Spielzeit. */
 export function addPoints(run: Run, track: TrackPoint[], points: TrackPoint[]): TrackPoint[] {
-  const end = run.arrivals[STOP_COUNT - 1]?.at ?? Infinity;
+  const end = run.arrivals[LEG_COUNT - 1]?.at ?? Infinity;
   const result = [...track];
   for (const point of points) {
     const [t, lat, lon, accuracy] = point;
@@ -217,7 +224,7 @@ export function distanceTo(target: Place, last: TrackPoint | null, now: number):
 /** Weg je Abschnitt fürs Video. Abschnitte ohne GPS werden zur gestrichelten Luftlinie. */
 export function legSegments(setup: RaceSetup, run: Run, track: readonly TrackPoint[]): Segment[][] {
   const start = setup.start!;
-  const stops = setup.teams[run.team].stops as Place[];
+  const stops = targetsOf(setup, run.team);
   const toCoord = (p: Place): Coord => [p.lon, p.lat];
   let from = toCoord(start);
   return stops.map((stop, i) => {
@@ -247,8 +254,8 @@ export function legSegments(setup: RaceSetup, run: Run, track: readonly TrackPoi
 /** Erfundener Weg zum Ausprobieren: je Abschnitt 20 Sekunden, dazwischen eine U-Bahn-Lücke. */
 export function simulatedPoint(setup: RaceSetup, run: Run, now: number): TrackPoint | null {
   const index = run.arrivals.length;
-  if (index >= STOP_COUNT || now < legStart(run, index)) return null;
-  const stops = setup.teams[run.team].stops as Place[];
+  if (index >= LEG_COUNT || now < legStart(run, index)) return null;
+  const stops = targetsOf(setup, run.team);
   const from = index === 0 ? setup.start! : stops[index - 1];
   const to = stops[index];
   const f = Math.min(1, (now - legStart(run, index)) / 20_000);

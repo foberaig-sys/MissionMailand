@@ -3,14 +3,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { DAYS } from '../game/content';
-import { ALL_CHALLENGES, CHALLENGES, challengeProgress, nextStep, PLAN } from '../game/plan';
-import { useGame } from '../store';
-import { useNow } from '../ui/clock';
-import { Sheet } from '../ui/components';
-import { Symbol } from '../ui/Symbol';
-import { type, useTheme } from '../ui/theme';
-import { Stop } from '../ui/Thread';
+import { DAYS } from '../../../game/content';
+import { ALL_CHALLENGES, CHALLENGES, challengeProgress, nextStep, PLAN, type Kind } from '../../../game/plan';
+import { useGame } from '../../../store';
+import { useNow } from '../../../ui/clock';
+import { Footnote, Page, TextButton } from '../../../ui/components';
+import { NextStep } from '../../../ui/NextStep';
+import { Symbol } from '../../../ui/Symbol';
+import { type, useTheme } from '../../../ui/theme';
+import { Stop } from '../../../ui/Thread';
 
 const ROW = 104;
 const HEAD = 52;
@@ -30,8 +31,11 @@ const nodes = ALL_CHALLENGES.map((challenge, i) => ({
 }));
 const HEIGHT = bands[bands.length - 1].top + bands[bands.length - 1].height;
 
-/** Alle Challenges der Reise auf einer Linie, vom ersten bis zum letzten Tag. */
-export default function MapScreen() {
+const open = (day: number, kind: Kind, step?: string) =>
+  router.push({ pathname: '/challenge', params: { day, kind, ...(step ? { step } : {}) } });
+
+/** Startseite: oben die aktuelle Quest, darunter alle Challenges der Reise auf einer Linie. */
+export default function ProgressScreen() {
   const { state } = useGame();
   const theme = useTheme();
   const guide = nextStep(state, useNow());
@@ -39,8 +43,9 @@ export default function MapScreen() {
   const x = (left: boolean) => (left ? EDGE : width - EDGE);
 
   return (
-    <Sheet title="Alle Challenges">
-      <View style={{ height: HEIGHT }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <Page>
+      <NextStep guide={guide} onOpen={open} />
+      <View style={{ height: HEIGHT, marginTop: 20 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {bands.map(({ top, height }, day) => (
           <View key={day} style={[styles.band, { top, height, backgroundColor: theme.card }]} />
         ))}
@@ -64,9 +69,14 @@ export default function MapScreen() {
           </Svg>
         )}
         {bands.map(({ top }, day) => (
-          <Text key={day} accessibilityRole="header" style={[type.headline, styles.head, { top: top + 12, color: theme.text, backgroundColor: theme.card }]}>
-            {DAYS[day].opens.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' })}
-          </Text>
+          <View key={day} style={[styles.head, { top: top + 4 }]}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[type.headline, styles.headText, { color: theme.text, backgroundColor: theme.card }]}>
+              {DAYS[day].opens.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </Text>
+            <View style={{ backgroundColor: theme.card, borderRadius: 14, paddingHorizontal: 8 }}>
+              <TextButton label="Punkte" onPress={() => router.push({ pathname: '/day-points', params: { day } })} />
+            </View>
+          </View>
         ))}
         {nodes.map(({ day, kind, number, y, left }) => {
           const { complete } = challengeProgress(state, day, kind);
@@ -77,7 +87,7 @@ export default function MapScreen() {
               key={number}
               accessibilityRole="button"
               accessibilityLabel={`Challenge ${number}: ${info.title}, ${DAYS[day].label}${complete ? ', erledigt' : isNow ? ', jetzt' : ''}`}
-              onPress={() => router.push({ pathname: '/challenge', params: { day, kind } })}
+              onPress={() => open(day, kind)}
               style={({ pressed }) => [styles.node, { top: y - NODE / 2, flexDirection: left ? 'row' : 'row-reverse' }, pressed && { opacity: 0.6 }]}>
               <Stop state={complete ? 'done' : isNow ? 'now' : 'open'} size={NODE} number={number} />
               <View style={[styles.label, { alignItems: left ? 'flex-start' : 'flex-end' }]}>
@@ -95,13 +105,20 @@ export default function MapScreen() {
           );
         })}
       </View>
-    </Sheet>
+      {state.phase === 'test' && (
+        <Footnote>
+          Testmodus: Alle Tage sind offen und zeigen Testmissionen. Am {DAYS[0].label} um Mitternacht startet das echte Spiel. Punkte,
+          Fortschritt und PINs aus dem Test werden dann gelöscht, die Namen bleiben.
+        </Footnote>
+      )}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
   band: { position: 'absolute', left: 0, right: 0, borderRadius: 24, borderCurve: 'continuous' },
-  head: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, overflow: 'hidden' },
+  head: { position: 'absolute', left: 8, right: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headText: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14, overflow: 'hidden' },
   node: { position: 'absolute', left: EDGE - NODE / 2, right: EDGE - NODE / 2, alignItems: 'center', gap: 12 },
   label: { flex: 1, gap: 2 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5 },

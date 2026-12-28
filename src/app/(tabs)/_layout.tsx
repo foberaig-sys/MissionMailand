@@ -6,10 +6,9 @@ export default function TabsLayout() {
   const theme = useTheme();
   return (
     <NativeTabs tintColor={theme.thread}>
-      {/* Die Reise-Seite blättert waagrecht und regelt ihre Abstände selbst. */}
-      <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
+      <NativeTabs.Trigger name="(progress)">
         <NativeTabs.Trigger.Icon sf={{ default: 'tram', selected: 'tram.fill' }} md="tram" />
-        <NativeTabs.Trigger.Label>Reise</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Fortschritt</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="score">
         <NativeTabs.Trigger.Icon sf={{ default: 'trophy', selected: 'trophy.fill' }} md="trophy" />

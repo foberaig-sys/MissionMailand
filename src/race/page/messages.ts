@@ -7,7 +7,7 @@ export type VideoData = {
   team: string;
   total: string;
   start: { name: string; coord: Coord };
-  stops: { name: string; time: string; guide: string; coord: Coord; segments: Segment[] }[];
+  stops: { name: string; time: string; /** Fehlt am Zielpunkt, dort wird nichts aufgenommen. */ guide?: string; coord: Coord; segments: Segment[] }[];
   /** Nur für Tests ohne H.264. */
   codec?: 'avc' | 'vp9';
 };

@@ -18,8 +18,10 @@ export default function RacePlaceScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { slot = 'start' } = useLocalSearchParams<{ slot: string }>();
-  const [teamIndex, stopIndex] = slot === 'start' ? [-1, -1] : slot.split('-').map(Number);
-  const [place, setPlace] = useState<Place | null>(slot === 'start' ? setup.start : (setup.teams[teamIndex]?.stops[stopIndex] ?? null));
+  /** Start und Zielpunkt gelten für beide Teams. */
+  const shared = slot === 'start' || slot === 'finish' ? slot : null;
+  const [teamIndex, stopIndex] = shared ? [-1, -1] : slot.split('-').map(Number);
+  const [place, setPlace] = useState<Place | null>(shared ? setup[shared] : (setup.teams[teamIndex]?.stops[stopIndex] ?? null));
   const [text, setText] = useState('');
   const [results, setResults] = useState<FoundPlace[] | null>(null);
   const [status, setStatus] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -54,8 +56,8 @@ export default function RacePlaceScreen() {
     if (!place) return;
     const value = { ...place, name: place.name.trim() };
     const next: RaceSetup =
-      slot === 'start'
-        ? { ...setup, start: value }
+      shared
+        ? { ...setup, [shared]: value }
         : {
             ...setup,
             teams: setup.teams.map((t, i) =>
@@ -71,7 +73,7 @@ export default function RacePlaceScreen() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: theme.card }}>
       <View style={styles.header}>
         <Text accessibilityRole="header" numberOfLines={1} style={[type.headline, { color: theme.text, flex: 1 }]}>
-          {slot === 'start' ? 'Startpunkt' : `${teamName(setup, teamIndex)}: Ziel ${stopIndex + 1}`}
+          {slot === 'start' ? 'Startpunkt' : slot === 'finish' ? 'Zielpunkt' : `${teamName(setup, teamIndex)}: Station ${stopIndex + 1}`}
         </Text>
         <TextButton label="Abbrechen" onPress={dismiss} />
       </View>

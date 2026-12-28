@@ -7,7 +7,9 @@ import * as race from './race';
 import { onPoints, startTracking, stopTracking } from './tracker';
 import { deleteVideo } from './videoFile';
 
-const KEYS = { setup: 'mission-mailand-race-setup', run: 'mission-mailand-race-run', track: 'mission-mailand-race-track' };
+// Läufe bis Version 1 hatten keinen Zielpunkt und lassen sich nicht fortsetzen.
+const OLD_KEYS = ['mission-mailand-race-run', 'mission-mailand-race-track'];
+const KEYS = { setup: 'mission-mailand-race-setup', run: 'mission-mailand-race-run-2', track: 'mission-mailand-race-track-2' };
 
 type RaceState = {
   loaded: boolean;
@@ -70,9 +72,21 @@ function receive(points: race.TrackPoint[]) {
   if (next !== track) save(KEYS.track, next);
 }
 
+function removeVideo() {
+  try {
+    deleteVideo();
+  } catch {
+    // Kein Video da.
+  }
+}
+
 async function resume() {
   const { run } = state;
-  if (!run || race.finished(run) || !run.gps || run.simulated) return;
+  if (!run || race.finished(run) || !run.gps || run.simulated) {
+    // Auch eine übrig gebliebene Aufzeichnung beenden.
+    await stopTracking().catch(() => undefined);
+    return;
+  }
   try {
     await startTracking();
     // Wurde inzwischen gelöscht oder beendet, sofort wieder aufhören.
@@ -93,6 +107,7 @@ function parseTrack(raw: string | null): race.TrackPoint[] {
 }
 
 const ready = (async () => {
+  OLD_KEYS.forEach((key) => void AsyncStorage.removeItem(key).catch(() => undefined));
   onPoints((points) => void ready.then(() => receive(points)));
   const [setup, run, track] = await Promise.all(Object.values(KEYS).map((key) => AsyncStorage.getItem(key).catch(() => null)));
   set({
@@ -114,6 +129,7 @@ export const raceActions = {
     if (state.run) return;
     set({ track: [], last: null });
     save(KEYS.track, null);
+    removeVideo();
     setRun(race.newRun(state.setup, options, Date.now()));
     await resume();
   },
@@ -129,11 +145,7 @@ export const raceActions = {
     set({ run: null, track: [], last: null, trackingFailed: false });
     save(KEYS.run, null);
     save(KEYS.track, null);
-    try {
-      deleteVideo();
-    } catch {
-      // Kein Video da.
-    }
+    removeVideo();
   },
 };
 

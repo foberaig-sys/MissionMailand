@@ -45,12 +45,18 @@ export function Page({ children }: PropsWithChildren) {
 }
 
 /** Blatt von unten: Titel, „Fertig“ und fester Fuß für die Hauptaktion. */
-export function Sheet({ title, close = 'Fertig', footer, children }: PropsWithChildren<{ title: string; close?: string; footer?: ReactNode }>) {
+export function Sheet({ title, close = 'Fertig', footer, fullScreen, children }: PropsWithChildren<{
+  title: string;
+  close?: string;
+  footer?: ReactNode;
+  /** Reicht bis unter die Statusleiste und braucht deshalb oben Abstand. */
+  fullScreen?: boolean;
+}>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <View style={styles.sheetHeader}>
+      <View style={[styles.sheetHeader, fullScreen && { paddingTop: insets.top + 8 }]}>
         <Text accessibilityRole="header" numberOfLines={1} style={[type.headline, { color: theme.text, flex: 1 }]}>
           {title}
         </Text>

@@ -81,7 +81,7 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
       'Startet gemeinsam am Startpunkt und drückt gleichzeitig „Start“.',
       'Fahrt mit der U-Bahn oder geht zu euren 3 Sehenswürdigkeiten. Die App zeigt immer nur das nächste Ziel.',
       'Tippt dort auf „Angekommen“. Die ausgeloste Person nimmt eine falsche Stadtführung auf: mindestens 1 Minute, mit der normalen Kamera.',
-      'Nach 1:30 Minuten läuft die Uhr weiter. Die Endzeit steht mit der Ankunft an der dritten Station fest.',
+      'Nach 1:30 Minuten läuft die Uhr weiter. Nach der dritten Station geht es zum gemeinsamen Zielpunkt. Dort steht die Endzeit fest.',
       'Vergleicht eure Zeiten. Jede Person im schnelleren Team bekommt 1 Punkt.',
     ],
   },
@@ -175,7 +175,7 @@ export function stepTitle(state: GameState, step: Step): string {
     case 'object':
       return 'Wer hat das verfluchte Objekt?';
     case 'race':
-      return 'Zwei Teams, drei Ziele';
+      return 'Zwei Teams, ein Ziel';
     case 'word':
       return step.part === 'start' ? 'Legt das verbotene Wort fest' : 'Wer hatte die meisten Verstöße?';
     case 'final':

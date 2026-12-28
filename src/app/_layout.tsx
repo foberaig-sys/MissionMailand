@@ -34,7 +34,6 @@ function Root() {
         <Stack.Screen name="challenge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="mission" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="map" options={{ presentation: 'modal' }} />
         <Stack.Screen name="quest" options={{ presentation: 'modal' }} />
         <Stack.Screen name="day-points" options={{ presentation: 'modal' }} />
         <Stack.Screen name="race" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />

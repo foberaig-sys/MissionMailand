@@ -5,7 +5,7 @@ import { alongside, CHALLENGES, stepPosition, stepTitle, stepWhen, type Guide, t
 import { useGame } from '../store';
 import { Avatar } from './Avatar';
 import { Symbol } from './Symbol';
-import { GUTTER, type, useTheme } from './theme';
+import { type, useTheme } from './theme';
 
 /** Das Wichtigste auf der ersten Seite: die aktuelle Quest, wer dran ist und was nebenbei läuft. */
 export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number, kind: Kind, step?: string) => void }) {
@@ -92,8 +92,8 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginHorizontal: GUTTER, gap: 10 },
-  done: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: GUTTER, padding: 18, minHeight: 84, borderRadius: 24, borderCurve: 'continuous' },
+  wrap: { gap: 10 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, minHeight: 84, borderRadius: 24, borderCurve: 'continuous' },
   card: { padding: 18, gap: 8, borderRadius: 28, borderCurve: 'continuous' },
   main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
