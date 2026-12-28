@@ -9,6 +9,11 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      },
       "bundleIdentifier": "at.oberaigner.missionmailand",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "de",
@@ -23,7 +28,7 @@
         {
           "backgroundColor": "#F2F2F7",
           "image": "./assets/splash.png",
-          "imageWidth": 220,
+          "imageWidth": 190,
           "dark": {
             "backgroundColor": "#000000",
             "image": "./assets/splash-dark.png"

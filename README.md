@@ -131,7 +131,8 @@ npm run typecheck  # TypeScript
 | `src/game/ballot.ts` | Auslosung des Tabuworts: schreiben, abstimmen, Los |
 | `src/game/themes.ts` | Themen: Missionen, Tabuwörter, Objekte, Führungen und Siegerehrungen je Thema |
 | `src/game/sidequests.ts` | Fragen der Sidequests je Thema (Deutsch, Italienisch, Englisch) |
-| `src/ui/Intro.tsx` | Startbildschirm mit Fingerabdruck |
+| `src/ui/Intro.tsx` | Startbildschirm: Zeichen, Name und Wellen |
+| `src/ui/logo.ts` | Zeichen der App, auch für App-Symbol und Startbild |
 | `src/race/race.ts` | Regeln, Uhr und Weg von „The Race“ (reine Funktionen) |
 | `src/race/routes.ts` | Standardroute und Startwert der Uhr |
 | `src/race/art.ts` | Startbogen und Zielflagge für Karte, Video und App |
