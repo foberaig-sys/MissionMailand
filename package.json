@@ -7,7 +7,7 @@
     "ios": "expo run:ios",
     "iphone": "expo run:ios --device --configuration Release",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/game/*.test.ts src/race/*.test.ts",
+    "test": "node --import tsx --test src/game/*.test.ts src/race/*.test.ts src/games/*.test.ts",
     "build:map": "node scripts/build-map-page.mjs"
   },
   "private": true,
@@ -22,6 +22,7 @@
     "expo-linking": "~58.0.18",
     "expo-location": "~58.0.24",
     "expo-router": "~58.1.2",
+    "expo-sensors": "~58.0.5",
     "expo-sharing": "~58.0.25",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",

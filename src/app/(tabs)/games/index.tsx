@@ -1,19 +1,19 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { questsFor, SIDEQUESTS } from '../../../game/sidequests';
 import { themeFor, themeInfo, THEMES } from '../../../game/themes';
+import { GAMES } from '../../../games/logic';
 import { useGame } from '../../../store';
 import { Footnote, PagedPage } from '../../../ui/components';
 import { Symbol } from '../../../ui/Symbol';
 import { type, useTheme } from '../../../ui/theme';
 
-/** Links die Mini-Games, rechts die Sidequests. Solange es links noch nichts gibt, öffnet der Tab rechts. */
+/** Links die Mini-Games, rechts die Sidequests. */
 export default function GamesScreen() {
   return (
     <PagedPage
       title="Games"
-      start={1}
       pages={[
         { label: 'Mini-Games', content: <MiniGames /> },
         { label: 'Sidequests', content: <Sidequests /> },
@@ -22,16 +22,27 @@ export default function GamesScreen() {
   );
 }
 
+/** Je Spiel eine farbige, quadratische Karte, zwei pro Zeile. */
 function MiniGames() {
-  const { height } = useWindowDimensions();
-  const theme = useTheme();
   return (
-    <View style={[styles.soon, { minHeight: height * 0.6 }]}>
-      <View style={[styles.soonIcon, { backgroundColor: theme.accent }]}>
-        <Symbol name="arcade.stick.console.fill" size={64} color={theme.onAccent} />
+    <>
+      <View style={styles.grid}>
+        {GAMES.map(({ id, title, symbol, color, crowd }) => (
+          <Pressable
+            key={id}
+            accessibilityRole="button"
+            accessibilityLabel={`${title}, ${crowd}`}
+            onPress={() => router.push({ pathname: '/game', params: { id } })}
+            style={({ pressed }) => [styles.tile, { backgroundColor: color }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}>
+            <Symbol name={symbol} size={60} color="#FFFFFF" />
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[type.title2, { color: '#FFFFFF' }]}>
+              {title}
+            </Text>
+          </Pressable>
+        ))}
       </View>
-      <Text style={[type.title, { color: theme.text }]}>Coming soon</Text>
-    </View>
+      <Footnote>Mini-Games laufen nur zum Spaß und ändern nichts am Punktestand.</Footnote>
+    </>
   );
 }
 
@@ -74,8 +85,8 @@ function Sidequests() {
 }
 
 const styles = StyleSheet.create({
-  soon: { alignItems: 'center', justifyContent: 'center', gap: 20 },
-  soonIcon: { width: 132, height: 132, borderRadius: 66, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  tile: { width: '48.4%', aspectRatio: 1, borderRadius: 28, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 8 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18, minHeight: 104, borderRadius: 24, borderCurve: 'continuous' },
   icon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });
