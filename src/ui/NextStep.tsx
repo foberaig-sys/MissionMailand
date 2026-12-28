@@ -21,7 +21,7 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
         : ['Die Reise ist gespielt', 'Den Endstand findet ihr unter „Punkte“.'];
     return (
       <View accessible style={[styles.done, { backgroundColor: theme.card }]}>
-        <Symbol name="checkmark.circle.fill" size={40} color={theme.thread} />
+        <Symbol name="checkmark.circle.fill" size={40} color={theme.accent} />
         <View style={styles.text}>
           <Text style={[type.headline, { color: theme.text }]}>{title}</Text>
           <Text style={[type.footnote, { color: theme.secondary }]}>{text}</Text>
@@ -32,9 +32,9 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
 
   const { step } = guide;
   const beside = alongside(state, step);
-  // Die Farbe zeigt, wer dran ist. Gelb heißt: alle zusammen.
+  // Die Farbe zeigt, wer dran ist. Schwarz oder Weiß heißt: alle zusammen.
   const player = playerOf(state, step);
-  const { color: back, on } = player === undefined ? { color: theme.sun, on: theme.onSun } : colorOf(state, player);
+  const { color: back, on } = player === undefined ? { color: theme.accent, on: theme.onAccent } : colorOf(state, player);
   const color = { color: on };
   const title = challengeTitle(state.plan, step.day, step.slot);
   return (
@@ -57,8 +57,8 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
           {player !== undefined ? (
             <Avatar player={player} size={76} ring />
           ) : (
-            <View style={[styles.icon, { backgroundColor: theme.onSun }]}>
-              <Symbol name={CHALLENGES[step.kind].symbol} size={32} color={theme.sun} />
+            <View style={[styles.icon, { backgroundColor: theme.onAccent }]}>
+              <Symbol name={CHALLENGES[step.kind].symbol} size={32} color={theme.accent} />
             </View>
           )}
         </View>
@@ -80,7 +80,7 @@ export function NextStep({ guide, onOpen }: { guide: Guide; onOpen: (day: number
               accessibilityLabel={`Läuft nebenbei: ${challengeTitle(state.plan, step.day, slot)}`}
               onPress={() => onOpen(step.day, slot)}
               style={({ pressed }) => [styles.pill, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
-              <Symbol name={CHALLENGES[kindOf(slot)].symbol} size={18} color={theme.thread} />
+              <Symbol name={CHALLENGES[kindOf(slot)].symbol} size={18} color={theme.accent} />
               <View style={{ flexShrink: 1 }}>
                 <Text maxFontSizeMultiplier={1.3} style={[type.caption, { color: theme.secondary }]}>
                   Nebenbei

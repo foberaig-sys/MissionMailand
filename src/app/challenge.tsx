@@ -58,7 +58,7 @@ export default function ChallengeScreen() {
   const active = steps.find((s) => s.id === chosen) ?? steps.find((s) => !state.done[s.id]) ?? steps[0];
   const result = state.done[active.id];
   const player = result && !result.skipped ? active.player : playerOf(state, active);
-  const turn = player === undefined ? { color: theme.sun, on: theme.onSun } : colorOf(state, player);
+  const turn = player === undefined ? { color: theme.accent, on: theme.onAccent } : colorOf(state, player);
   const open = planned && isOpen(state, day, now);
   const skipped = challengeSkipped(state, day, slot);
 
@@ -105,7 +105,7 @@ export default function ChallengeScreen() {
   const top = (showMore?: () => void) => (
     <>
       <View style={styles.head}>
-        <Symbol name={info.symbol} size={30} color={theme.thread} />
+        <Symbol name={info.symbol} size={30} color={theme.accent} />
         <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
           {title}
         </Text>
@@ -210,7 +210,7 @@ function Order({ day, slot, part, active, onChoose }: { day: number; slot: Slot;
               subtitle={done ? resultText(state, step, done) : undefined}
               selected={step.id === active}
               leading={<Avatar player={step.player!} size={36} />}
-              trailing={done && <Symbol name="checkmark" size={16} color={theme.thread} />}
+              trailing={done && <Symbol name="checkmark" size={16} color={theme.accent} />}
               onPress={active ? () => onChoose(step.id) : undefined}
             />
           );
@@ -238,11 +238,11 @@ function Tally({ id }: { id: string }) {
       onPress={() => change(player, by)}
       style={({ pressed }) => [
         styles.count,
-        { backgroundColor: by > 0 ? theme.sun : theme.fill },
+        { backgroundColor: by > 0 ? theme.accent : theme.fill },
         by < 0 && entry.counts[player] === 0 && { opacity: 0.35 },
         pressed && { opacity: 0.6 },
       ]}>
-      <Symbol name={by > 0 ? 'plus' : 'minus'} size={18} color={by > 0 ? theme.onSun : theme.text} />
+      <Symbol name={by > 0 ? 'plus' : 'minus'} size={18} color={by > 0 ? theme.onAccent : theme.text} />
     </Pressable>
   );
   return (

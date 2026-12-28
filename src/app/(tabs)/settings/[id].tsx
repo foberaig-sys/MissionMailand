@@ -56,7 +56,7 @@ export default function PlayerScreen() {
         />
         {!editing && (
           <Pressable accessibilityRole="button" accessibilityLabel="Name ändern" onPress={() => input.current?.focus()} style={styles.pencil}>
-            <Symbol name="pencil" size={20} color={theme.thread} />
+            <Symbol name="pencil" size={20} color={theme.accent} />
           </Pressable>
         )}
         </View>

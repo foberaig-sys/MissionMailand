@@ -11,7 +11,7 @@ declare const maplibregl: typeof import('maplibre-gl');
 // OpenFreeMap: OpenStreetMap-Karte ohne Schlüssel und Konto, Nutzung auch in Videos erlaubt, Quellenangabe Pflicht.
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const MILAN: Coord = [9.19, 45.4642];
-const RED = '#C4261D';
+const INK = '#000000';
 
 const blank: StyleSpecification = {
   version: 8,
@@ -71,9 +71,9 @@ function addLayers() {
   map.addSource('gaps', { type: 'geojson', data: lines(true) });
   map.addSource('me', { type: 'geojson', data: dot() });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
-  map.addLayer({ id: 'gaps', type: 'line', source: 'gaps', layout: { 'line-join': 'round' }, paint: { 'line-color': RED, 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': 0.8 } });
+  map.addLayer({ id: 'gaps', type: 'line', source: 'gaps', layout: { 'line-join': 'round' }, paint: { 'line-color': INK, 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': 0.8 } });
   map.addLayer({ id: 'casing', type: 'line', source: 'route', layout: round, paint: { 'line-color': '#fff', 'line-width': 9 } });
-  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': RED, 'line-width': 5 } });
+  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': INK, 'line-width': 5 } });
   map.addLayer({ id: 'halo', type: 'circle', source: 'me', paint: { 'circle-radius': 20, 'circle-color': '#0A7AFF', 'circle-opacity': 0.18 } });
   map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': '#0A7AFF', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 }

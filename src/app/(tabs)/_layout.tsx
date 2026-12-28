@@ -5,7 +5,7 @@ import { useTheme } from '../../ui/theme';
 export default function TabsLayout() {
   const theme = useTheme();
   return (
-    <NativeTabs tintColor={theme.thread}>
+    <NativeTabs tintColor={theme.accent}>
       <NativeTabs.Trigger name="(progress)">
         <NativeTabs.Trigger.Icon sf={{ default: 'point.topleft.down.curvedto.point.bottomright.up', selected: 'point.topleft.down.curvedto.point.bottomright.up.fill' }} md="route" />
         <NativeTabs.Trigger.Label>Fortschritt</NativeTabs.Trigger.Label>

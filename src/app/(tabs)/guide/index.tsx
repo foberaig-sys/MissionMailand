@@ -54,7 +54,7 @@ export default function GuideScreen() {
               <Text accessibilityRole="header" style={[type.headline, { color: theme.text, flexShrink: 1 }]}>
                 {rule.title}
               </Text>
-              {rule.points && <Text style={[type.subhead, { color: theme.thread, fontWeight: '600' }]}>{rule.points}</Text>}
+              {rule.points && <Text style={[type.subhead, { color: theme.accent, fontWeight: '600' }]}>{rule.points}</Text>}
             </View>
             <Text style={[type.subhead, { color: theme.text }]}>{rule.text}</Text>
           </View>

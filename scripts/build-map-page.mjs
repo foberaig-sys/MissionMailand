@@ -25,19 +25,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#ECE9E2;-webkit-user-s
 .video #map{visibility:hidden}
 /* Die Karte muss im sichtbaren Bereich liegen, damit sie gezeichnet wird. Darüber liegt die Vorschau. */
 .video #video-map{display:block;position:fixed;top:0;left:0;width:540px;height:960px}
-.video #video{display:block;position:fixed;inset:0;margin:auto;max-width:100%;max-height:100%;z-index:2;background:#1D1608;box-shadow:0 0 0 100vmax #1D1608}
+.video #video{display:block;position:fixed;inset:0;margin:auto;max-width:100%;max-height:100%;z-index:2;background:#000;box-shadow:0 0 0 100vmax #000}
 .maplibregl-ctrl-attrib{font:11px -apple-system,system-ui,sans-serif!important}
 .pin{display:flex;flex-direction:column;align-items:center;pointer-events:none}
 .pin span{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 12px;border-radius:16px;font:700 15px -apple-system,system-ui,sans-serif;box-shadow:0 2px 8px #0004}
 .pin i{width:16px;height:16px;margin-top:4px;border-radius:50%;border:4px solid #fff;box-shadow:0 1px 5px #0006;transform:translateY(12px)}
-.pin.target span,.pin.target i{background:#C4261D;color:#fff}
-.pin.start span,.pin.start i{background:#F7C51E;color:#1D1608}
-.pin.done span,.pin.done i{background:#1D1608;color:#fff}
+.pin.target span,.pin.target i{background:#000;color:#fff}
+.pin.done span,.pin.done i{background:#000;color:#fff}
 .pin svg{width:46px;height:46px;overflow:visible;filter:drop-shadow(0 1px 3px #0006);transform:translateY(3px)}
 /* Der Mast steht auf dem Ort, nicht die Mitte der Flagge. */
 .pin.finish svg{transform:translate(14px,3px)}
-.pin.finish span{background:#C4261D;color:#fff;margin-bottom:2px}
-.pin.active span,.pin.active i{background:#C4261D;color:#fff}
+.pin.finish span{background:#000;color:#fff;margin-bottom:2px}
+.pin.active span,.pin.active i{background:#000;color:#fff}
 .pin.active svg,.pin.active span{animation:pulse 1.2s ease-in-out infinite alternate}
 @keyframes pulse{to{scale:1.12}}
 @media (prefers-reduced-motion:reduce){.pin.active *{animation:none!important}}`;

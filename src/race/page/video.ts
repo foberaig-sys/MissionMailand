@@ -16,7 +16,7 @@ const INTRO = 1.5;
 const LEG = 4.2;
 const HOLD = 1.8;
 const OUTRO = 4.5;
-const RED = '#C4261D';
+const INK = '#000000';
 const FONT = '-apple-system, system-ui, sans-serif';
 
 type Vertex = { x: number; y: number; at: number; gap: boolean };
@@ -220,7 +220,7 @@ function drawPath(ctx: CanvasRenderingContext2D, path: Vertex[], until: number, 
     };
     if (!gap) trace('#fff', 24);
     ctx.setLineDash(gap ? [6, 26] : []);
-    trace(RED, 13);
+    trace(INK, 13);
     ctx.setLineDash([]);
   }
 }
@@ -288,7 +288,7 @@ function drawGuide(ctx: CanvasRenderingContext2D, face: LoadedFace, p: Point, nu
   drawFace(ctx, face, p, radius);
   const badge = { x: p.x + radius * 0.75, y: p.y + radius * 0.75 };
   disc(ctx, badge, 26, '#fff');
-  disc(ctx, badge, 21, '#1D1608');
+  disc(ctx, badge, 21, INK);
   text(ctx, String(number), badge.x, badge.y + 10, 28, '#fff', 'center');
 }
 
@@ -310,17 +310,17 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, width: numbe
 }
 
 function drawTop(ctx: CanvasRenderingContext2D, team: string) {
-  panel(ctx, 60, 110, WIDTH - 120, 150, '#F7C51E');
-  text(ctx, 'THE RACE', 110, 168, 32, '#1D1608');
-  text(ctx, team, 110, 228, 54, '#1D1608');
+  panel(ctx, 60, 110, WIDTH - 120, 150, INK);
+  text(ctx, 'THE RACE', 110, 168, 32, '#fff');
+  text(ctx, team, 110, 228, 54, '#fff');
 }
 
 function drawCard(ctx: CanvasRenderingContext2D, eyebrow: string, title: string, detail: string, alpha: number, big = false) {
   const height = big ? 370 : detail ? 290 : 220;
   const y = HEIGHT - 190 - height;
   ctx.globalAlpha = alpha;
-  panel(ctx, 60, y, WIDTH - 120, height, '#1D1608');
-  text(ctx, eyebrow, 110, y + 80, 42, '#F7C51E');
+  panel(ctx, 60, y, WIDTH - 120, height, INK);
+  text(ctx, eyebrow, 110, y + 80, 42, '#fff');
   text(ctx, title, 110, y + (big ? 220 : 155), big ? 140 : 66, '#fff');
   if (detail) text(ctx, detail, 110, y + height - 55, 42, '#fff', 'left', 500);
   ctx.globalAlpha = 1;
@@ -332,5 +332,5 @@ function drawAttribution(ctx: CanvasRenderingContext2D) {
   const width = ctx.measureText(value).width + 40;
   ctx.fillStyle = '#ffffffd9';
   ctx.fillRect(WIDTH - width, HEIGHT - 54, width, 54);
-  text(ctx, value, WIDTH - 20, HEIGHT - 18, 28, '#1D1608', 'right', 500);
+  text(ctx, value, WIDTH - 20, HEIGHT - 18, 28, INK, 'right', 500);
 }

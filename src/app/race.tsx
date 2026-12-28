@@ -121,7 +121,7 @@ function Lobby({ id }: { id: string }) {
           <Row
             title={runTitle()}
             subtitle={race.finished(run) ? 'Ergebnis und Video liegen noch auf diesem Handy' : 'Läuft gerade auf diesem Handy'}
-            leading={<Symbol name="flag.checkered" size={24} color={theme.thread} />}
+            leading={<Symbol name="flag.checkered" size={24} color={theme.accent} />}
             chevron
             onPress={() => router.setParams({ race: raceIdOf(run) })}
           />
@@ -131,19 +131,14 @@ function Lobby({ id }: { id: string }) {
       <Card>
         <Row
           title={complete ? `${race.teamName(setup, 0)} gegen ${race.teamName(setup, 1)}` : 'Teams festlegen'}
-          subtitle={complete ? 'Namen und Personen ändern' : 'Jedes Team braucht genau 3 Personen'}
-          leading={<Symbol name={complete ? 'checkmark.circle.fill' : 'pencil.circle.fill'} size={26} color={theme.thread} />}
-          chevron
-          onPress={() => router.push({ pathname: '/race-setup', params: { race: id } })}
-        />
-        <Row
-          title={!course.own ? 'Standardroute' : missing ? 'Eigene Route unvollständig' : 'Eigene Route'}
-          subtitle={
-            missing
-              ? `Noch ${missing} ${missing === 1 ? 'Ort fehlt' : 'Orte fehlen'}`
-              : `${course.own ? course.stops[0].length : race.STOP_COUNT} Stationen · Pause ${race.formatTime(course.pause)}${course.offsets.map((o, i) => (o ? ` · ${race.TEAM_LABELS[i]} ${race.formatTime(o)}` : '')).join('')}`
-          }
-          leading={<Symbol name={missing ? 'mappin.circle.fill' : 'checkmark.circle.fill'} size={26} color={theme.thread} />}
+          subtitle={[
+            !complete && 'Jedes Team braucht genau 3 Personen',
+            missing ? `Eigene Route: noch ${missing} ${missing === 1 ? 'Ort fehlt' : 'Orte fehlen'}` : `${course.own ? 'Eigene Route' : 'Standardroute'}, ${course.own ? course.stops[0].length : race.STOP_COUNT} Stationen`,
+            `Pause ${race.formatTime(course.pause)}${course.offsets.map((o, i) => (o ? `, ${race.TEAM_LABELS[i]} ${race.formatTime(o)}` : '')).join('')}`,
+          ]
+            .filter(Boolean)
+            .join('\n')}
+          leading={<Symbol name={!complete ? 'pencil.circle.fill' : missing ? 'mappin.circle.fill' : 'checkmark.circle.fill'} size={26} color={theme.accent} />}
           chevron
           onPress={() => router.push({ pathname: '/race-setup', params: { race: id } })}
         />
@@ -300,8 +295,8 @@ function Game({ run }: { run: race.Run }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.round, { backgroundColor: active ? theme.sun : theme.card }, pressed && { opacity: 0.6 }]}>
-      <Symbol name={icon} size={20} color={active ? theme.onSun : theme.text} />
+      style={({ pressed }) => [styles.round, { backgroundColor: active ? theme.accent : theme.card }, pressed && { opacity: 0.6 }]}>
+      <Symbol name={icon} size={20} color={active ? theme.onAccent : theme.text} />
     </Pressable>
   );
 
@@ -335,9 +330,9 @@ function Game({ run }: { run: race.Run }) {
           </>
         )}
         {stage.kind === 'countdown' && (
-          <View style={[styles.cover, { backgroundColor: theme.sun }]}>
+          <View style={[styles.cover, { backgroundColor: theme.accent }]}>
             <RaceArt kind="start" size={170} />
-            <Text accessibilityLiveRegion="polite" allowFontScaling={false} style={[styles.countdown, { color: theme.onSun }]}>
+            <Text accessibilityLiveRegion="polite" allowFontScaling={false} style={[styles.countdown, { color: theme.onAccent }]}>
               {Math.ceil(stage.left / 1000)}
             </Text>
           </View>
@@ -373,7 +368,7 @@ function Game({ run }: { run: race.Run }) {
         <View style={[styles.panel, { paddingBottom: insets.bottom + 16 }]}>
           <Text style={[type.headline, { color: theme.text, textAlign: 'center' }]}>Video wird erstellt: {Math.round(video.progress! * 100)} %</Text>
           <View style={[styles.bar, { backgroundColor: theme.fill }]}>
-            <View style={[styles.bar, { width: `${video.progress! * 100}%`, backgroundColor: theme.thread }]} />
+            <View style={[styles.bar, { width: `${video.progress! * 100}%`, backgroundColor: theme.accent }]} />
           </View>
           <Text style={[type.footnote, { color: theme.secondary, textAlign: 'center' }]}>Lasst die App so lange offen.</Text>
         </View>

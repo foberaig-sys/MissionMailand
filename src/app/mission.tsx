@@ -93,7 +93,7 @@ export default function MissionScreen() {
         {open ? <Avatar player={player} size={96} /> : <Figure player={player} />}
         {open ? (
           <View style={[styles.mission, { backgroundColor: theme.card }]}>
-            <Text style={[type.headline, { color: theme.thread }]}>
+            <Text style={[type.headline, { color: theme.accent }]}>
               {pointsLabel(mission.points)}
               {mission.swapped ? ', getauscht' : ''}
             </Text>

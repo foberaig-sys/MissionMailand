@@ -1,43 +1,22 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
 
 import { CATEGORIES, DAYS } from '../../../game/content';
-import { dayScore, getEvent, playerName, signed, standings } from '../../../game/game';
+import { getEvent, playerName, pointsLabel, signed, standings } from '../../../game/game';
 import { useGame } from '../../../store';
 import { Avatar } from '../../../ui/Avatar';
-import { Button, Card, Footnote, Page, Points, Row, SectionTitle, TextButton } from '../../../ui/components';
+import { Button, Card, Footnote, Page, Row, SectionTitle, TextButton } from '../../../ui/components';
 import { confirm } from '../../../ui/confirm';
-import { type, useTheme } from '../../../ui/theme';
+import { PlayerGrid } from '../../../ui/PlayerGrid';
 
 export default function ScoreScreen() {
   const { state, saveFailed, removeEntry, undoStep } = useGame();
-  const theme = useTheme();
 
   return (
     <Page title="Punkte">
-      <Card inset={92}>
-        {standings(state.log).map(({ player, rank, total }) => (
-          <Row
-            key={player}
-            title={playerName(state, player)}
-            subtitle={
-              DAYS.map((day, i) => ({ label: day.label, points: dayScore(state.log, player, i) }))
-                .filter((d) => d.points)
-                .map((d) => `${d.label} ${signed(d.points)}`)
-                .join(' · ') || 'Noch keine Punkte'
-            }
-            leading={
-              <>
-                <Text style={[type.headline, styles.rank, { color: rank === 1 && total > 0 ? theme.thread : theme.secondary }]}>{rank}</Text>
-                <Avatar player={player} />
-              </>
-            }
-            trailing={<Points value={total < 0 ? signed(total) : `${total}`} />}
-            chevron
-            onPress={() => router.push({ pathname: '/settings/[id]', params: { id: player } })}
-          />
-        ))}
-      </Card>
+      <PlayerGrid
+        tiles={standings(state.log).map(({ player, rank, total }) => ({ player, rank, points: pointsLabel(total) }))}
+        onPress={(player) => router.push({ pathname: '/settings/[id]', params: { id: player } })}
+      />
       <Footnote alert={saveFailed}>
         {saveFailed
           ? 'Das Speichern klappt gerade nicht. Schreibt den Punktestand zusätzlich mit.'
@@ -85,5 +64,3 @@ export default function ScoreScreen() {
     </Page>
   );
 }
-
-const styles = StyleSheet.create({ rank: { width: 16, textAlign: 'center', fontVariant: ['tabular-nums'] } });

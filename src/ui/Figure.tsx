@@ -6,7 +6,6 @@ import { useGame } from '../store';
 import { Avatar } from './Avatar';
 import { figureFor } from './avatars';
 import { haptic } from './haptics';
-import { useTheme } from './theme';
 
 /** Seitenverhältnis der freigestellten Bilder. Alle stehen auf derselben Bodenlinie. */
 const RATIO = 440 / 980;
@@ -15,7 +14,6 @@ const FLOOR = 22;
 /** Bühne, auf die die Person als Ganzkörperfigur springt und dann ihre eigene Pose einnimmt. */
 export function Figure({ player }: { player: number }) {
   const { state } = useGame();
-  const theme = useTheme();
   const { height: screen } = useWindowDimensions();
   const figure = figureFor(state.names[player]);
   const [enter] = useState(() => new Animated.Value(0));
@@ -73,7 +71,7 @@ export function Figure({ player }: { player: number }) {
 
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={playerName(state, player)} style={[styles.stage, { height: stage, backgroundColor: colorOf(state, player).color }]}>
-      <Animated.View style={[styles.shadow, { backgroundColor: theme.onSun, width: height * 0.4, height: height * 0.4, bottom: FLOOR + 6 - height * 0.2, transform: [{ scaleX: shadow }, { scaleY: 0.12 }] }]} />
+      <Animated.View style={[styles.shadow, { backgroundColor: '#000000', width: height * 0.4, height: height * 0.4, bottom: FLOOR + 6 - height * 0.2, transform: [{ scaleX: shadow }, { scaleY: 0.12 }] }]} />
       <Animated.View style={[styles.figure, size, { transform: [{ translateY }] }]}>
         <Animated.Image
           source={figure.stand}

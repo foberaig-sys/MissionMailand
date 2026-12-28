@@ -89,7 +89,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                 />
               ))}
             </View>
-            <Text accessibilityLiveRegion="polite" style={[type.footnote, styles.error, { color: theme.thread }]}>
+            <Text accessibilityLiveRegion="polite" style={[type.footnote, styles.error, { color: theme.accent }]}>
               {locked ? `Zu viele Versuche. Warte ${Math.ceil(lockLeft / 1000)} Sekunden.` : error}
             </Text>
             <View style={[styles.keys, locked && { opacity: 0.35 }]}>
@@ -101,8 +101,8 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                     accessibilityLabel={key === '⌫' ? 'Letzte Ziffer löschen' : key}
                     disabled={locked}
                     onPress={() => press(key)}
-                    style={({ pressed }) => [styles.key, { backgroundColor: pressed ? theme.sun : theme.card }]}>
-                    <Text style={[type.title, { color: theme.text }]}>{key}</Text>
+                    style={({ pressed }) => [styles.key, { backgroundColor: pressed ? theme.accent : theme.card }]}>
+                    {({ pressed }) => <Text style={[type.title, { color: pressed ? theme.onAccent : theme.text }]}>{key}</Text>}
                   </Pressable>
                 ) : (
                   <View key={i} style={styles.key} />
@@ -129,7 +129,7 @@ export function PinSheet({ player, onCancel, onUnlock }: {
                       },
                     )
                   }>
-                  <Text style={[type.headline, { color: theme.thread }]}>PIN vergessen?</Text>
+                  <Text style={[type.headline, { color: theme.accent }]}>PIN vergessen?</Text>
                 </Pressable>
               )}
             </View>

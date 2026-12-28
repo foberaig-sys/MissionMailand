@@ -13,12 +13,12 @@ export type StopState = 'done' | 'skipped' | 'now' | 'open';
 export function Stop({ state, size = 26, number, turn }: { state: StopState; size?: number; number: number; /** Farbe dessen, der gerade dran ist. */ turn?: { color: string; on: string } }) {
   const theme = useTheme();
   const look = {
-    done: { backgroundColor: theme.thread, borderColor: theme.thread },
+    done: { backgroundColor: theme.accent, borderColor: theme.accent },
     skipped: { backgroundColor: theme.secondary, borderColor: theme.secondary },
-    now: { backgroundColor: turn?.color ?? theme.sun, borderColor: theme.thread },
-    open: { backgroundColor: theme.card, borderColor: theme.track },
+    now: { backgroundColor: turn?.color ?? theme.accent, borderColor: theme.accent },
+    open: { backgroundColor: theme.card, borderColor: theme.outline },
   }[state];
-  const color = { done: theme.card, skipped: theme.card, now: turn?.on ?? theme.onSun, open: theme.secondary }[state];
+  const color = { done: theme.card, skipped: theme.card, now: turn?.on ?? theme.onAccent, open: theme.secondary }[state];
   return (
     <View style={[styles.stop, { width: size, height: size, borderRadius: size / 2 }, look]}>
       <Text allowFontScaling={false} style={{ color, fontSize: size * 0.44, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
@@ -67,7 +67,7 @@ export function ChallengeLine({ day, current, onPress }: { day: number; current?
               </Text>
             </View>
             {status !== '' && (
-              <Text style={[type.footnote, { fontWeight: '600', color: isNow ? theme.thread : theme.secondary }]}>{status}</Text>
+              <Text style={[type.footnote, { fontWeight: '600', color: isNow ? theme.accent : theme.secondary }]}>{status}</Text>
             )}
             <Symbol name="chevron.right" size={13} color={theme.secondary} />
           </Pressable>

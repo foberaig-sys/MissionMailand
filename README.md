@@ -89,7 +89,7 @@ Apple den ersten Build, das kann Tage dauern.
 - **Quest bearbeiten:** Challenges lassen sich beliebig oft einplanen und durch Ziehen verschieben, auch in einen anderen Tag. Gespielt wird von
   oben nach unten. Nur das Finale gibt es einmal. Weitere Geheimmissionen am selben Tag zählen je 1 Punkt.
 - **Farben:** Jede Person wählt in den Einstellungen eine von 15 Farben, keine doppelt. Sie liegt hinter dem Profilbild und färbt die
-  aktuelle Quest, wenn die Person dran ist. Gelb heißt: alle zusammen.
+  aktuelle Quest, wenn die Person dran ist. Schwarz (im dunklen Modus Weiß) heißt: alle zusammen.
 - Missionen öffnen im echten Spiel jeden Tag um Mitternacht. Eine offene Mission verschwindet nach
   45 Sekunden sowie beim Verlassen der App.
 

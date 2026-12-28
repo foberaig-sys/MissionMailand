@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { DAYS } from '../game/content';
-import { dayScore, PLAYER_COUNT, playerName, signed } from '../game/game';
+import { dayScore, PLAYER_COUNT, pointsLabel } from '../game/game';
 import { useGame } from '../store';
-import { Avatar } from '../ui/Avatar';
-import { Card, Points, Row, Sheet } from '../ui/components';
+import { Sheet } from '../ui/components';
+import { PlayerGrid } from '../ui/PlayerGrid';
 
 export default function DayPointsScreen() {
   const { state } = useGame();
@@ -14,16 +14,9 @@ export default function DayPointsScreen() {
   );
   return (
     <Sheet title={`Punkte am ${DAYS[day].label}`}>
-      <Card inset={64}>
-        {scores.map(({ player, points }) => (
-          <Row
-            key={player}
-            title={playerName(state, player)}
-            leading={<Avatar player={player} size={36} />}
-            trailing={<Points value={signed(points)} muted={points === 0} />}
-          />
-        ))}
-      </Card>
+      <PlayerGrid
+        tiles={scores.map(({ player, points }) => ({ player, points: pointsLabel(points), rank: 1 + scores.filter((s) => s.points > points).length }))}
+      />
     </Sheet>
   );
 }

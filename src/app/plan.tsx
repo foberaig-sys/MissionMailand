@@ -195,10 +195,10 @@ export default function PlanScreen() {
                           title={CHALLENGES[kind].title}
                           leading={
                             <View style={styles.lead}>
-                              <Symbol name={CHALLENGES[kind].symbol} size={22} color={theme.thread} />
+                              <Symbol name={CHALLENGES[kind].symbol} size={22} color={theme.accent} />
                             </View>
                           }
-                          trailing={<Symbol name="plus" size={18} color={theme.thread} />}
+                          trailing={<Symbol name="plus" size={18} color={theme.accent} />}
                           onPress={() => apply(withChallenge(plan, d, kind))}
                         />
                       </View>
@@ -207,10 +207,10 @@ export default function PlanScreen() {
                     <View style={styles.add}>
                       <Row
                         title="Challenge hinzufügen"
-                        color={theme.thread}
+                        color={theme.accent}
                         leading={
                           <View style={styles.lead}>
-                            <Symbol name="plus.circle.fill" size={24} color={theme.thread} />
+                            <Symbol name="plus.circle.fill" size={24} color={theme.accent} />
                           </View>
                         }
                         onPress={() => setAdding(d)}
@@ -363,7 +363,7 @@ function DragRow({ y, startY, lifted, number, title, when, where, onStart, onMov
             accessibilityLabel={`${title}, ${where}: entfernen`}
             onPress={onRemove}
             style={({ pressed }) => [styles.icon, pressed && { opacity: 0.4 }]}>
-            <Symbol name="minus.circle.fill" size={21} color={theme.thread} />
+            <Symbol name="minus.circle.fill" size={21} color={theme.accent} />
           </Pressable>
           <GestureDetector gesture={handle}>
             <View accessible={false} testID={`handle ${where} ${title}`} style={styles.icon}>

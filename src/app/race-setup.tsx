@@ -119,7 +119,7 @@ export default function RaceSetupScreen() {
           <Row
             title="Orte auf der Karte wählen"
             subtitle={`${total - missing} von ${total} Orten gesetzt`}
-            leading={<Symbol name={missing ? 'mappin.circle.fill' : 'checkmark.circle.fill'} size={26} color={theme.thread} />}
+            leading={<Symbol name={missing ? 'mappin.circle.fill' : 'checkmark.circle.fill'} size={26} color={theme.accent} />}
             chevron
             onPress={() => router.push({ pathname: '/race-course', params: { race: id } })}
           />

@@ -16,7 +16,7 @@ export function TabStack({ children }: PropsWithChildren) {
   return (
     <Stack
       screenOptions={{
-        headerTintColor: theme.thread,
+        headerTintColor: theme.accent,
         headerTitleStyle: { color: theme.text },
         headerShadowVisible: false,
         headerStyle: { backgroundColor: theme.background },
@@ -128,7 +128,7 @@ export function SectionTitle({ children, detail }: PropsWithChildren<{ detail?: 
 export function Footnote({ children, alert }: PropsWithChildren<{ alert?: boolean }>) {
   const theme = useTheme();
   return (
-    <Text accessibilityRole={alert ? 'alert' : undefined} style={[type.footnote, styles.footnote, { color: alert ? theme.thread : theme.secondary }]}>
+    <Text accessibilityRole={alert ? 'alert' : undefined} style={[type.footnote, styles.footnote, { color: alert ? theme.accent : theme.secondary }]}>
       {children}
     </Text>
   );
@@ -214,12 +214,12 @@ export function Button({ label, onPress, kind = 'primary', disabled, style }: {
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: primary ? theme.sun : theme.fill },
+        { backgroundColor: primary ? theme.accent : theme.fill },
         disabled && { opacity: 0.4 },
         pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] },
         style,
       ]}>
-      <Text style={[type.headline, { color: primary ? theme.onSun : theme.text, textAlign: 'center' }]}>{label}</Text>
+      <Text style={[type.headline, { color: primary ? theme.onAccent : theme.text, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -228,7 +228,7 @@ export function TextButton({ label, onPress }: { label: string; onPress: () => v
   const theme = useTheme();
   return (
     <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress} style={({ pressed }) => [styles.textButton, pressed && { opacity: 0.4 }]}>
-      <Text style={[type.headline, { color: theme.thread }]}>{label}</Text>
+      <Text style={[type.headline, { color: theme.accent }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -246,8 +246,8 @@ export function Segments({ options, value, onChange }: { options: string[]; valu
             haptic.select();
             onChange(i);
           }}
-          style={[styles.segment, i === value && { backgroundColor: theme.sun }]}>
-          <Text numberOfLines={1} style={[type.subhead, { fontWeight: '600', color: i === value ? theme.onSun : theme.text }]}>
+          style={[styles.segment, i === value && { backgroundColor: theme.accent }]}>
+          <Text numberOfLines={1} style={[type.subhead, { fontWeight: '600', color: i === value ? theme.onAccent : theme.text }]}>
             {option}
           </Text>
         </Pressable>
@@ -283,14 +283,14 @@ export function PlayerPicker({ selected, onToggle, exclude, only, badges }: {
               onToggle(player);
             }}
             style={({ pressed }) => [styles.pick, pressed && { opacity: 0.6 }]}>
-            <View style={[styles.ring, { borderColor: active ? theme.thread : 'transparent' }]}>
+            <View style={[styles.ring, { borderColor: active ? theme.accent : 'transparent' }]}>
               <Avatar player={player} size={56} />
               {active && (
-                <View style={[styles.badge, { backgroundColor: theme.sun, borderColor: theme.card }]}>
+                <View style={[styles.badge, { backgroundColor: theme.accent, borderColor: theme.card }]}>
                   {badges ? (
-                    <Text allowFontScaling={false} style={[type.caption, { fontWeight: '700', color: theme.onSun }]}>{position + 1}</Text>
+                    <Text allowFontScaling={false} style={[type.caption, { fontWeight: '700', color: theme.onAccent }]}>{position + 1}</Text>
                   ) : (
-                    <Symbol name="checkmark" size={11} color={theme.onSun} />
+                    <Symbol name="checkmark" size={11} color={theme.onAccent} />
                   )}
                 </View>
               )}
@@ -312,7 +312,7 @@ export function HowTo({ steps }: { steps: readonly string[] }) {
     <View style={styles.howTo}>
       {steps.map((text, i) => (
         <View key={text} style={styles.howToRow}>
-          <Text style={[type.headline, styles.howToNumber, { color: theme.thread }]}>{i + 1}</Text>
+          <Text style={[type.headline, styles.howToNumber, { color: theme.accent }]}>{i + 1}</Text>
           <Text style={[type.body, { color: theme.text, flex: 1 }]}>{text}</Text>
         </View>
       ))}

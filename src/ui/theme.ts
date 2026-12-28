@@ -2,8 +2,8 @@ import { useColorScheme, type TextStyle } from 'react-native';
 
 import { useGame } from '../store';
 
-// Flächen und Schrift folgen den iOS-Systemfarben. Zwei Markenfarben mit fester Bedeutung:
-// Rot = der rote Faden (und Links), Gelb = hier geht es weiter.
+// Flächen und Schrift folgen den iOS-Systemfarben. Akzent ist immer das Gegenteil des Hintergrunds: Schwarz auf Hell, Weiß auf Dunkel.
+// Rot ist nur der rote Faden selbst, bunt sind nur die Farben der Spieler.
 const light = {
   background: '#F2F2F7',
   card: '#FFFFFF',
@@ -13,8 +13,10 @@ const light = {
   fill: 'rgba(120, 120, 128, 0.16)',
   thread: '#C4261D',
   track: '#EFC4C0',
-  sun: '#F7C51E',
-  onSun: '#1D1608',
+  accent: '#000000',
+  onAccent: '#FFFFFF',
+  /** Umrandung offener Haltestellen. */
+  outline: '#C7C7CC',
 };
 
 const dark: typeof light = {
@@ -26,8 +28,9 @@ const dark: typeof light = {
   fill: 'rgba(118, 118, 128, 0.28)',
   thread: '#FF6B5E',
   track: '#5E2A26',
-  sun: '#F7C51E',
-  onSun: '#1D1608',
+  accent: '#FFFFFF',
+  onAccent: '#000000',
+  outline: '#48484A',
 };
 
 export type Theme = typeof light;

@@ -23,8 +23,8 @@ export default function SidequestsScreen() {
               accessibilityLabel={`${group.title}, ${done} von ${group.quests.length} erledigt`}
               onPress={() => router.push({ pathname: '/quest', params: { id: group.id } })}
               style={({ pressed }) => [styles.card, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
-              <View style={[styles.icon, { backgroundColor: theme.sun }]}>
-                <Symbol name={group.symbol} size={28} color={theme.onSun} />
+              <View style={[styles.icon, { backgroundColor: theme.accent }]}>
+                <Symbol name={group.symbol} size={28} color={theme.onAccent} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[type.title2, { color: theme.text }]}>{group.title}</Text>

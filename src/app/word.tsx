@@ -56,13 +56,13 @@ export default function WordScreen() {
   if (result && !result.skipped && chosen) {
     return (
       <Sheet title={`${challengeTitle(state.plan, day, slot)} · ${DAYS[day].label}`} footer={<Button label="Fertig" onPress={dismiss} />} close="Schließen">
-        <View accessible accessibilityLiveRegion="polite" style={[styles.result, { backgroundColor: theme.sun }]}>
-          <Symbol name="exclamationmark.bubble.fill" size={44} color={theme.onSun} />
-          <Text style={[type.headline, { color: theme.onSun }]}>Heute verboten</Text>
-          <Text adjustsFontSizeToFit numberOfLines={2} style={[type.largeTitle, styles.text, { color: theme.onSun }]}>
+        <View accessible accessibilityLiveRegion="polite" style={[styles.result, { backgroundColor: theme.accent }]}>
+          <Symbol name="exclamationmark.bubble.fill" size={44} color={theme.onAccent} />
+          <Text style={[type.headline, { color: theme.onAccent }]}>Heute verboten</Text>
+          <Text adjustsFontSizeToFit numberOfLines={2} style={[type.largeTitle, styles.text, { color: theme.onAccent }]}>
             {chosen.word}
           </Text>
-          {chosen.origin && <Text style={[type.subhead, styles.text, { color: theme.onSun }]}>{originText(chosen.origin)}</Text>}
+          {chosen.origin && <Text style={[type.subhead, styles.text, { color: theme.onAccent }]}>{originText(chosen.origin)}</Text>}
         </View>
         <Footnote>Ab jetzt zählt jeder Verstoß. Tragt ihn unter „Tabu“ ein.</Footnote>
       </Sheet>
@@ -178,16 +178,16 @@ function Vote({ choices, onSubmit }: { choices: { word: string; id: number; own:
               }}
               style={({ pressed }) => [
                 styles.card,
-                { backgroundColor: selected ? theme.sun : theme.card, borderColor: selected ? theme.thread : 'transparent' },
+                { backgroundColor: selected ? theme.accent : theme.card, borderColor: selected ? theme.accent : 'transparent' },
                 own && { opacity: 0.5 },
                 pressed && { transform: [{ scale: 0.97 }] },
               ]}>
-              <View style={[styles.cardHead, { borderBottomColor: theme.thread }]}>
+              <View style={[styles.cardHead, { borderBottomColor: selected ? theme.onAccent : theme.separator }]}>
                 {own && <Text style={[type.caption, { color: theme.text }]}>Dein Wort</Text>}
-                {selected && <Symbol name="checkmark" size={16} color={theme.onSun} />}
+                {selected && <Symbol name="checkmark" size={16} color={theme.onAccent} />}
               </View>
               <View style={styles.cardBody}>
-                <Text adjustsFontSizeToFit numberOfLines={2} style={[type.title2, { color: selected ? theme.onSun : theme.text, textAlign: 'center' }]}>
+                <Text adjustsFontSizeToFit numberOfLines={2} style={[type.title2, { color: selected ? theme.onAccent : theme.text, textAlign: 'center' }]}>
                   {word}
                 </Text>
               </View>

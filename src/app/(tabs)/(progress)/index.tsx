@@ -9,7 +9,7 @@ import { colorOf } from '../../../game/game';
 import { allChallenges, CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, isDefaultPlan, nextStep, type Plan, type Slot } from '../../../game/plan';
 import { useGame } from '../../../store';
 import { useNow } from '../../../ui/clock';
-import { Footnote, Page, TextButton } from '../../../ui/components';
+import { Footnote, Page } from '../../../ui/components';
 import { NextStep } from '../../../ui/NextStep';
 import { Symbol } from '../../../ui/Symbol';
 import { type, useTheme } from '../../../ui/theme';
@@ -58,9 +58,9 @@ export default function ProgressScreen() {
         accessibilityRole="button"
         onPress={() => router.push('/plan')}
         style={({ pressed }) => [styles.edit, { backgroundColor: theme.card }, pressed && { opacity: 0.6 }]}>
-        <Symbol name="slider.horizontal.3" size={20} color={theme.thread} />
+        <Symbol name="slider.horizontal.3" size={20} color={theme.accent} />
         <Text style={[type.headline, { color: theme.text, flex: 1 }]}>Quest bearbeiten</Text>
-        <Text style={[type.subhead, { color: theme.secondary }]}>{isDefaultPlan(state.plan) ? 'Standard' : 'Eigener'}</Text>
+        <Text style={[type.subhead, { color: theme.secondary }]}>{isDefaultPlan(state.plan) ? 'Standard' : 'Individuell'}</Text>
         <Symbol name="chevron.right" size={13} color={theme.secondary} />
       </Pressable>
       <View style={{ height: total, marginTop: 12 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -94,9 +94,17 @@ export default function ProgressScreen() {
             {state.plan[day].length === 0 && (
               <Text style={[type.subhead, styles.free, { color: theme.secondary, backgroundColor: theme.card }]}>Keine Challenge geplant</Text>
             )}
-            <View style={{ backgroundColor: theme.card, borderRadius: 14, paddingHorizontal: 8 }}>
-              <TextButton label="Punkte" onPress={() => router.push({ pathname: '/day-points', params: { day } })} />
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Punkte am ${DAYS[day].label}`}
+              hitSlop={8}
+              onPress={() => router.push({ pathname: '/day-points', params: { day } })}
+              style={({ pressed }) => [styles.points, { backgroundColor: theme.accent }, pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] }]}>
+              <Symbol name="trophy.fill" size={14} color={theme.onAccent} />
+              <Text maxFontSizeMultiplier={1.3} style={[type.subhead, { color: theme.onAccent, fontWeight: '600' }]}>
+                Punkte
+              </Text>
+            </Pressable>
           </View>
         ))}
         {nodes.map(({ day, slot, number, y, left }) => {
@@ -118,8 +126,8 @@ export default function ProgressScreen() {
                   {title}
                 </Text>
                 <View style={styles.status}>
-                  <Symbol name={skipped ? 'forward.end.fill' : complete ? 'checkmark.circle.fill' : info.symbol} size={15} color={(complete && !skipped) || isNow ? theme.thread : theme.secondary} />
-                  <Text maxFontSizeMultiplier={1.3} style={[type.footnote, { color: isNow ? theme.thread : theme.secondary }]}>
+                  <Symbol name={skipped ? 'forward.end.fill' : complete ? 'checkmark.circle.fill' : info.symbol} size={15} color={(complete && !skipped) || isNow ? theme.accent : theme.secondary} />
+                  <Text maxFontSizeMultiplier={1.3} style={[type.footnote, { color: isNow ? theme.accent : theme.secondary }]}>
                     {skipped ? 'Übersprungen' : complete ? 'Erledigt' : isNow ? 'Jetzt' : info.points}
                   </Text>
                 </View>
@@ -143,6 +151,7 @@ const styles = StyleSheet.create({
   free: { position: 'absolute', left: 10, top: 40 },
   band: { position: 'absolute', left: 0, right: 0, borderRadius: 24, borderCurve: 'continuous' },
   head: { position: 'absolute', left: 8, right: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  points: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: 17 },
   headText: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14, overflow: 'hidden' },
   node: { position: 'absolute', left: EDGE - NODE / 2, right: EDGE - NODE / 2, alignItems: 'center', gap: 12 },
   label: { flex: 1, gap: 2 },

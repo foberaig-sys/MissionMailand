@@ -101,10 +101,10 @@ export default function RaceCourseScreen() {
         accessibilityLabel={`${label}${at(s) ? ', gesetzt' : ', offen'}`}
         accessibilityState={{ selected: active }}
         onPress={() => select(s)}
-        style={({ pressed }) => [styles.chip, { backgroundColor: theme.fill, borderColor: active ? theme.thread : 'transparent' }, pressed && { opacity: 0.6 }]}>
+        style={({ pressed }) => [styles.chip, { backgroundColor: theme.fill, borderColor: active ? theme.accent : 'transparent' }, pressed && { opacity: 0.6 }]}>
         {content}
         {at(s) && (
-          <View style={[styles.check, { backgroundColor: theme.thread, borderColor: theme.card }]}>
+          <View style={[styles.check, { backgroundColor: theme.accent, borderColor: theme.card }]}>
             <Symbol name="checkmark" size={9} color={theme.card} />
           </View>
         )}
@@ -189,7 +189,7 @@ export default function RaceCourseScreen() {
                 haptic.select();
               }}
               style={({ pressed }) => [styles.chip, { borderColor: theme.separator, borderStyle: 'dashed' }, pressed && { opacity: 0.6 }]}>
-              <Symbol name="plus" size={20} color={theme.thread} />
+              <Symbol name="plus" size={20} color={theme.accent} />
             </Pressable>
           )}
           {chip('finish', <RaceArt kind="finish" size={34} />, 'Ziel')}

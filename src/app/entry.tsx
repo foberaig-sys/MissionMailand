@@ -68,7 +68,7 @@ export default function EntryScreen() {
                 key={e.id}
                 title={`${e.label} (${signed(e.points)})`}
                 selected={e.id === selected}
-                trailing={e.id === selected && <Symbol name="checkmark" size={17} color={theme.thread} />}
+                trailing={e.id === selected && <Symbol name="checkmark" size={17} color={theme.accent} />}
                 onPress={() => {
                   haptic.select();
                   setSelected(e.id);
