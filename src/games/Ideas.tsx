@@ -10,7 +10,7 @@ import { haptic } from '../ui/haptics';
 import { Symbol } from '../ui/Symbol';
 import { type, useTheme } from '../ui/theme';
 import { BLACK } from './art';
-import { ideaDeck, ideaPoints, IDEAS, type Level, type Way } from './ideas';
+import { ideaDeck, ideaPoints, IDEAS, type Level, type Way } from './wordCards';
 import { Drawing, Sketch, type Stroke } from './Sketch';
 import { sound } from './sound';
 import { ButtonRow, display, Enter, Fit, Label, Pass, Players, Stage, Title, useCountdown, useHideOnLeave, usePaint, usePlayerPaint, type PlayProps } from './ui';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import * as content from './content';
-import { ideaDeck, ideaPoints, IDEAS, TWISTS } from './ideas';
+import { ideaDeck, ideaPoints, IDEAS, TWISTS } from './wordCards';
 import * as logic from './logic';
 
 const card = (value: number, suit: logic.Suit = 'hearts') => ({ value, suit });
