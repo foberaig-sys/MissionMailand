@@ -2,10 +2,10 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { originText, playerOf, turnOf } from '../game/ballot';
+import { emptyBallot, originText, playerOf, turnOf } from '../game/ballot';
 import { DAYS, kindOf, slotKey, type Slot } from '../game/content';
-import { colorOf, isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type GameState, type StepResult } from '../game/game';
-import { CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, mostViolations, partSteps, slotWhen, stepPosition, stepsOf, stepTitle, stepWhen, type Part, type Step } from '../game/plan';
+import { isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type GameState, type StepResult } from '../game/game';
+import { CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, mostViolations, partSteps, slotWhen, stepPosition, stepsOf, stepWhen, stepTitle, type Part, type Step } from '../game/plan';
 import { teamName } from '../race/race';
 import { setupOf, useRace } from '../race/store';
 import { ideaOf } from '../game/themes';
@@ -13,8 +13,10 @@ import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
 import { confirm } from '../ui/confirm';
 import { useNow } from '../ui/clock';
-import { Button, Card, dismiss, Footnote, HowTo, PlayerPicker, Row, SectionTitle, Sheet, TextButton } from '../ui/components';
+import { Button, Card, dismiss, Footnote, HowTo, Row, SectionTitle, Sheet, TextButton } from '../ui/components';
 import { haptic } from '../ui/haptics';
+import { PlayerPager } from '../ui/PlayerPager';
+import { Players } from '../games/ui';
 import { Symbol } from '../ui/Symbol';
 import { type, useTheme } from '../ui/theme';
 
@@ -58,8 +60,20 @@ export default function ChallengeScreen() {
 
   const active = steps.find((s) => s.id === chosen) ?? steps.find((s) => !state.done[s.id]) ?? steps[0];
   const result = state.done[active.id];
-  const player = result && !result.skipped ? active.player : playerOf(state, active);
-  const turn = player === undefined ? { color: theme.accent, on: theme.onAccent } : colorOf(state, player);
+  const finished = result !== undefined && !result.skipped;
+  // Bei Geheimmissionen hat jede Person ihren eigenen Schritt, sonst blättert man nur durch die Personen.
+  const personal = active.player !== undefined;
+  const turn = turnOf(state, day, slot);
+  // Ist beim Tabuwort die nächste Person dran, springt die Ansicht zu ihr.
+  const moment = `${active.id}/${turn.round}/${turn.player}`;
+  const [browsed, setBrowsed] = useState<{ moment: string; player: number }>();
+  const player = active.player ?? (browsed?.moment === moment ? browsed.player : ((finished ? undefined : playerOf(state, active)) ?? 0));
+  const show = (p: number) => (personal ? setChosen(partSteps(day, slot, active.part)[p].id) : setBrowsed({ moment, player: p }));
+  // Am Abend sind die mit den meisten gezählten Verstößen schon ausgewählt.
+  const [marked, setMarked] = useState<{ step: string; players: number[] }>();
+  const guilty = marked?.step === active.id ? marked.players : kind === 'word' && active.part === 'end' ? mostViolations(state, slotKey(day, slot)) : [];
+  const [picked, setPicked] = useState<Picked>({});
+  const setup = setupOf(useRace(), `${day}/${slot}`);
   const open = planned && isOpen(state, day, now);
   const skipped = challengeSkipped(state, day, slot);
 
@@ -67,11 +81,14 @@ export default function ChallengeScreen() {
   const focused = useIsFocused();
   const drawing = useRef(false);
   const allDrawn = kind === 'mission' && partSteps(day, slot, 'draw').every((s) => state.done[s.id]);
+  const drawn = state.done[active.id] !== undefined;
   useEffect(() => {
     if (!focused || !drawing.current) return;
     drawing.current = false;
     if (allDrawn) dismiss();
-  }, [focused, allDrawn]);
+    // Hat die Person gezogen, ist von selbst die nächste dran.
+    else if (drawn) setChosen(undefined);
+  }, [focused, allDrawn, drawn]);
 
   const finish = (outcome: StepResult) => {
     completeStep(active, outcome);
@@ -92,114 +109,180 @@ export default function ChallengeScreen() {
       },
     );
 
-  /** Unten in der Karte: gemeinsam überspringen und der Weg zur Anleitung, die erst unter dem Bildschirmrand beginnt. */
-  const foot = (showMore?: () => void) => (
-    <View style={styles.foot}>
-      {!challengeProgress(state, day, slot).complete && <Button label="Challenge gemeinsam überspringen" kind="secondary" onPress={skipAll} />}
-      <Pressable accessibilityRole="button" accessibilityLabel="Anleitung ansehen" onPress={showMore} style={({ pressed }) => [styles.more, pressed && { opacity: 0.5 }]}>
-        <Text style={[type.subhead, { color: theme.secondary }]}>So geht’s</Text>
-        <Symbol name="chevron.down" size={13} color={theme.secondary} />
-      </Pressable>
+  /** Was bei jeder Person unter dem Namen steht. */
+  const status = (p: number): string => {
+    const own = personal ? partSteps(day, slot, active.part)[p] : active;
+    const outcome = state.done[own.id];
+    if (personal) return outcome ? resultText(state, own, outcome) : active.part === 'draw' ? 'Zieht eine Mission' : 'Löst die Mission auf';
+    if (finished) {
+      const place = result.players?.indexOf(p) ?? -1;
+      if (place < 0) return '';
+      return kind === 'race' ? 'Schneller' : kind === 'final' ? ['Sieg', 'Nimmt das Objekt mit'][place] : 'Minuspunkte';
+    }
+    switch (kind) {
+      case 'race': {
+        const team = setup.teams.findIndex((t) => t.players.includes(p));
+        return team < 0 ? 'Noch in keinem Team' : teamName(setup, team);
+      }
+      case 'word': {
+        if (active.part === 'start') {
+          if (state.ballots[slotKey(day, slot)] && votedOrWritten(state, slotKey(day, slot), turn.round, p)) return turn.round === 'write' ? 'Wort abgegeben' : 'Abgestimmt';
+          return p === turn.player ? (turn.round === 'write' ? 'Schreibt ein Wort' : 'Stimmt ab') : 'Kommt noch dran';
+        }
+        const count = state.words[slotKey(day, slot)]?.counts[p] ?? 0;
+        return `${count} ${count === 1 ? 'Verstoß' : 'Verstöße'}${guilty.includes(p) ? ', bekommt Minuspunkte' : ''}`;
+      }
+      case 'final': {
+        const { winner, last } = finalists(state, picked);
+        const points = pointsLabel(standings(state.log).find((r) => r.player === p)!.total);
+        return p === winner ? `Sieg mit ${points}` : p === last ? `Nimmt das Objekt mit, ${points}` : points;
+      }
+      default:
+        return '';
+    }
+  };
+  const check = (p: number): boolean => {
+    if (personal) return state.done[partSteps(day, slot, active.part)[p].id] !== undefined;
+    if (finished) return !!result.players?.includes(p);
+    if (kind === 'word') return active.part === 'end' ? guilty.includes(p) : votedOrWritten(state, slotKey(day, slot), turn.round, p);
+    if (kind === 'final') return Object.values(finalists(state, picked)).includes(p);
+    return false;
+  };
+
+  const ideas = kind === 'object' || kind === 'final';
+  const idea = ideas && (
+    <Card>
+      <Row
+        title={ideaOf(kind, state.ideas[kind])?.title ?? (kind === 'object' ? 'Objekt aussuchen' : 'Siegerehrung aussuchen')}
+        subtitle={ideaOf(kind, state.ideas[kind])?.text ?? 'Vorschläge nach Themen'}
+        leading={<Symbol name="lightbulb.fill" size={22} color={theme.accent} />}
+        chevron
+        onPress={() => router.push({ pathname: '/ideas', params: { topic: kind } })}
+      />
+    </Card>
+  );
+  const heading = (
+    <View style={styles.head}>
+      <Symbol name={info.symbol} size={30} color={theme.accent} />
+      <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
+        {title}
+      </Text>
+      <Text style={[type.subhead, { color: theme.secondary }]}>
+        {planned ? `${slotWhen(state.plan, day, slot)} · ` : ''}{info.points}
+      </Text>
     </View>
   );
 
-  const top = (showMore?: () => void) => (
-    <>
-      <View style={styles.head}>
-        <Symbol name={info.symbol} size={30} color={theme.accent} />
-        <Text accessibilityRole="header" style={[type.title, { color: theme.text }]}>
-          {title}
-        </Text>
-        <Text style={[type.subhead, { color: theme.secondary }]}>
-          {planned ? `${slotWhen(state.plan, day, slot)} · ` : ''}{info.points}
-        </Text>
+  /** Füllt den Bildschirm: worum es geht und die Personen zum Wischen. Die Anleitung beginnt darunter. */
+  const top = (showMore: () => void) => (
+    <View style={styles.top}>
+      <View style={styles.bar}>
+        <View style={{ flex: 1 }}>
+          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[type.title, { color: theme.text }]}>
+            {title}
+          </Text>
+          <Text style={[type.subhead, { color: theme.secondary }]}>
+            {finished && !personal ? resultText(state, active, result) : ideas && ideaOf(kind, state.ideas[kind]) ? ideaOf(kind, state.ideas[kind])!.title : personal ? stepPosition(state.plan, active).split(' · ')[0] : stepTitle(state, active)}
+          </Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Anleitung ansehen" onPress={showMore} style={({ pressed }) => [styles.more, { backgroundColor: theme.card }, pressed && { opacity: 0.5 }]}>
+          <Text style={[type.subhead, { color: theme.text, fontWeight: '600' }]}>So geht’s</Text>
+          <Symbol name="chevron.down" size={12} color={theme.secondary} />
+        </Pressable>
       </View>
-
-      {open && !skipped && kind === 'race' && (
-        <Button label="The Race öffnen" style={{ marginTop: 18 }} onPress={openRace} />
-      )}
-      {(kind === 'object' || kind === 'final') && (
-        <Card style={{ marginTop: 18 }}>
-          <Row
-            title={ideaOf(kind, state.ideas[kind])?.title ?? (kind === 'object' ? 'Objekt aussuchen' : 'Siegerehrung aussuchen')}
-            subtitle={ideaOf(kind, state.ideas[kind])?.text ?? 'Vorschläge nach Themen'}
-            leading={<Symbol name="lightbulb.fill" size={22} color={theme.accent} />}
-            chevron
-            onPress={() => router.push({ pathname: '/ideas', params: { topic: kind } })}
-          />
-        </Card>
-      )}
-      {open && kind === 'word' && <Tally id={slotKey(day, slot)} />}
-      {open && skipped ? (
-        <Card style={styles.fill}>
-          <View style={styles.body}>
-            <View style={styles.action}>
-              <Text style={[type.headline, styles.centerText, { color: theme.text }]}>Ihr habt diese Challenge übersprungen.</Text>
-              <Button label="Doch spielen" kind="secondary" onPress={() => resumeChallenge(day, slot)} />
-            </View>
-            {foot(showMore)}
-          </View>
-        </Card>
-      ) : open ? (
-        <Card style={styles.fill}>
-          <View accessible style={[styles.active, { backgroundColor: turn.color }]}>
-            {player !== undefined && <Avatar player={player} size={52} ring />}
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text style={[type.footnote, { color: turn.on }]}>{stepPosition(state.plan, active)}</Text>
-              <Text style={[type.headline, { color: turn.on }]}>{stepTitle(state, active)}</Text>
-            </View>
-          </View>
-          <View style={styles.body}>
-            {result && !result.skipped ? (
-              <View style={styles.action}>
-                <Text style={[type.headline, styles.centerText, { color: theme.text }]}>{resultText(state, active, result)}</Text>
-                {active.part === 'draw' ? (
-                  <Button label="Mission noch einmal ansehen" kind="secondary" onPress={() => router.push({ pathname: '/mission', params: { day, slot, player: active.player } })} />
-                ) : (
-                  <Button label="Rückgängig machen" kind="secondary" onPress={() => undoStep(active.id)} />
-                )}
-              </View>
-            ) : (
-              <View style={styles.action}>
-                {/* key: Auswahl nie in den nächsten Schritt mitnehmen */}
-                <Action key={active.id} step={active} onDone={finish} onDraw={() => {
-                    drawing.current = true;
-                    setChosen(undefined);
-                  }} />
-                {!result && active.player !== undefined && (
-                  <View style={styles.skip}>
-                    <TextButton label={`Nur ${playerName(state, active.player)} überspringen`} onPress={() => finish({ skipped: true })} />
-                  </View>
-                )}
-              </View>
-            )}
-            {foot(showMore)}
-          </View>
-        </Card>
-      ) : (
-        <>
-          <Footnote>
-            {planned ? `Diese Challenge öffnet am ${DAYS[day].label} um Mitternacht.` : `Diese Challenge steht am ${DAYS[day].label} nicht im roten Faden.`}
-          </Footnote>
-          {kind === 'race' && <Button label="The Race ausprobieren" kind="secondary" style={{ marginTop: 14 }} onPress={openRace} />}
-        </>
-      )}
-    </>
+      <PlayerPager player={player} onChange={show} status={status} marked={check} />
+    </View>
   );
 
+  const swipe = open && !skipped;
+  const footer = swipe ? (
+    <>
+      {finished ? (
+        active.part === 'draw' ? (
+          <Button label="Mission noch einmal ansehen" kind="secondary" onPress={() => router.push({ pathname: '/mission', params: { day, slot, player: active.player } })} />
+        ) : (
+          <Button label="Rückgängig machen" kind="secondary" onPress={() => undoStep(active.id)} />
+        )
+      ) : (
+        // key: Auswahl nie in den nächsten Schritt mitnehmen
+        <Action
+          key={active.id}
+          step={active}
+          player={player}
+          guilty={guilty}
+          onGuilty={(players) => setMarked({ step: active.id, players })}
+          picked={picked}
+          onPick={setPicked}
+          onDone={finish}
+          onDraw={() => (drawing.current = true)}
+        />
+      )}
+      {kind === 'race' && finished && <Button label="The Race öffnen" kind="secondary" onPress={openRace} />}
+      {(ideas || !challengeProgress(state, day, slot).complete) && (
+        <View style={styles.skips}>
+          {ideas && <TextButton label={`${kind === 'object' ? 'Objekt' : 'Siegerehrung'} ${ideaOf(kind, state.ideas[kind]) ? 'ändern' : 'aussuchen'}`} onPress={() => router.push({ pathname: '/ideas', params: { topic: kind } })} />}
+          {kind === 'race' && !result && <TextButton label="Unentschieden" onPress={() => finish({ players: [] })} />}
+          {!result && active.player !== undefined && <TextButton label={`Nur ${playerName(state, active.player)} überspringen`} onPress={() => finish({ skipped: true })} />}
+          {!challengeProgress(state, day, slot).complete && <TextButton label="Alle überspringen" onPress={skipAll} />}
+        </View>
+      )}
+    </>
+  ) : undefined;
+
   return (
-    <Sheet title={DAYS[day].label} first={open ? top : undefined}>
-      {!open && top()}
+    <Sheet title={DAYS[day].label} first={swipe ? top : undefined} footer={footer}>
+      {!swipe && (
+        <View style={{ gap: 18 }}>
+          {heading}
+          {idea}
+          {open ? (
+            <Card>
+              <View style={styles.action}>
+                <Text style={[type.headline, styles.centerText, { color: theme.text }]}>Ihr habt diese Challenge übersprungen.</Text>
+                <Button label="Doch spielen" kind="secondary" onPress={() => resumeChallenge(day, slot)} />
+              </View>
+            </Card>
+          ) : (
+            <View>
+              <Footnote>
+                {planned ? `Diese Challenge öffnet am ${DAYS[day].label} um Mitternacht.` : `Diese Challenge steht am ${DAYS[day].label} nicht im roten Faden.`}
+              </Footnote>
+              {kind === 'race' && <Button label="The Race ausprobieren" kind="secondary" style={{ marginTop: 14 }} onPress={openRace} />}
+            </View>
+          )}
+        </View>
+      )}
 
       <SectionTitle>So geht’s</SectionTitle>
       <Card>
         <HowTo steps={info.how} />
       </Card>
+      {swipe && idea && <View style={{ marginTop: 12 }}>{idea}</View>}
+      {open && kind === 'word' && <Tally id={slotKey(day, slot)} />}
 
       {kind === 'mission' &&
         (['draw', 'reveal'] as const).map((part) => <Order key={part} day={day} slot={slot} part={part} active={open ? active.id : undefined} onChoose={setChosen} />)}
     </Sheet>
   );
+}
+
+/** Ob die Person in dieser Runde der Auslosung schon fertig ist. */
+function votedOrWritten(state: GameState, id: string, round: 'write' | 'vote', player: number): boolean {
+  const { words, votes } = state.ballots[id] ?? emptyBallot();
+  return (round === 'write' ? words : votes)[player] !== null;
+}
+
+type Picked = { winner?: number; last?: number };
+
+/** Sieger und Letzter. Nur bei Gleichstand muss jemand gewählt werden. */
+function finalists(state: GameState, picked: Picked) {
+  const rows = standings(state.log);
+  const top = rows.filter((r) => r.total === rows[0].total).map((r) => r.player);
+  const winner = top.length === 1 ? top[0] : picked.winner;
+  const bottom = rows.filter((r) => r.total === rows[rows.length - 1].total && r.player !== winner).map((r) => r.player);
+  // Wer Letzter ist, steht erst fest, wenn der Sieg vergeben ist.
+  const last = winner === undefined ? undefined : bottom.length === 1 ? bottom[0] : picked.last === winner ? undefined : picked.last;
+  return { winner, last };
 }
 
 /** Wer beim Ziehen oder Auflösen schon dran war. */
@@ -232,31 +315,32 @@ function Order({ day, slot, part, active, onChoose }: { day: number; slot: Slot;
   );
 }
 
-/** Strichliste fürs Tabuwort. Lässt sich jederzeit nebenbei führen. */
-function Tally({ id }: { id: string }) {
+/** Plus oder Minus für einen gezählten Verstoß. */
+function CountButton({ id, player, by }: { id: string; player: number; by: 1 | -1 }) {
   const { state, countViolation } = useGame();
   const theme = useTheme();
-  const entry = state.words[id];
-  if (!entry) return null;
-  const change = (player: number, by: number) => {
-    countViolation(id, player, by);
-    haptic.select();
-  };
-  const round = (player: number, by: number) => (
+  const none = by < 0 && !state.words[id]?.counts[player];
+  return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${playerName(state, player)}: ${by > 0 ? 'Verstoß zählen' : 'Verstoß abziehen'}`}
-      disabled={by < 0 && entry.counts[player] === 0}
-      onPress={() => change(player, by)}
-      style={({ pressed }) => [
-        styles.count,
-        { backgroundColor: by > 0 ? theme.accent : theme.fill },
-        by < 0 && entry.counts[player] === 0 && { opacity: 0.35 },
-        pressed && { opacity: 0.6 },
-      ]}>
+      disabled={none}
+      onPress={() => {
+        countViolation(id, player, by);
+        haptic.select();
+      }}
+      style={({ pressed }) => [styles.count, { backgroundColor: by > 0 ? theme.accent : theme.fill }, none && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}>
       <Symbol name={by > 0 ? 'plus' : 'minus'} size={18} color={by > 0 ? theme.onAccent : theme.text} />
     </Pressable>
   );
+}
+
+/** Strichliste fürs Tabuwort. Lässt sich jederzeit nebenbei führen. */
+function Tally({ id }: { id: string }) {
+  const { state } = useGame();
+  const theme = useTheme();
+  const entry = state.words[id];
+  if (!entry) return null;
   return (
     <>
       <SectionTitle>Verstöße gegen „{entry.word}“</SectionTitle>
@@ -268,9 +352,9 @@ function Tally({ id }: { id: string }) {
             leading={<Avatar player={player} size={36} />}
             trailing={
               <View style={styles.counter}>
-                {round(player, -1)}
+                <CountButton id={id} player={player} by={-1} />
                 <Text style={[type.number, styles.countText, { color: theme.text }]}>{count}</Text>
-                {round(player, 1)}
+                <CountButton id={id} player={player} by={1} />
               </View>
             }
           />
@@ -280,149 +364,164 @@ function Tally({ id }: { id: string }) {
   );
 }
 
-/** Die Eingabe, die der Schritt braucht. */
-function Action({ step, onDone, onDraw }: { step: Step; onDone: (result: StepResult) => void; onDraw: () => void }) {
+/** Die Knöpfe, die der Schritt braucht. `player` ist die Person, die gerade groß zu sehen ist. */
+function Action({ step, player, guilty, onGuilty, picked, onPick, onDone, onDraw }: {
+  step: Step;
+  player: number;
+  guilty: number[];
+  onGuilty: (players: number[]) => void;
+  picked: Picked;
+  onPick: (picked: Picked) => void;
+  onDone: (result: StepResult) => void;
+  onDraw: () => void;
+}) {
   const { state } = useGame();
-  const setup = setupOf(useRace(), `${step.day}/${step.slot}`);
+  const id = `${step.day}/${step.slot}`;
+  const setup = setupOf(useRace(), id);
   const theme = useTheme();
-  // Am Abend sind die mit den meisten gezählten Verstößen schon ausgewählt.
-  const [players, setPlayers] = useState<number[]>(() => (step.kind === 'word' && step.part === 'end' ? mostViolations(state, slotKey(step.day, step.slot)) : []));
   const [exposed, setExposed] = useState(false);
+  const [finder, setFinder] = useState<number>();
   const turn = turnOf(state, step.day, step.slot);
-
-  const toggle = (max: number) => (player: number) =>
-    setPlayers((list) => (list.includes(player) ? list.filter((p) => p !== player) : max === 1 ? [player] : list.length < max ? [...list, player] : list));
+  const name = playerName(state, player);
   const hint = (text: string) => <Text style={[type.subhead, styles.centerText, { color: theme.secondary }]}>{text}</Text>;
-  const minus = (max: number) => (
-    <>
-      <PlayerPicker selected={players} onToggle={toggle(max)} />
-      <Button label={players.length ? 'Minuspunkte eintragen' : 'Niemand'} onPress={() => onDone({ players })} />
-    </>
-  );
+  const half = { flex: 1, paddingHorizontal: 10 };
 
   switch (step.kind) {
     case 'mission':
       if (step.part === 'draw') {
         return (
           <Button
-            label={`Handy an ${playerName(state, step.player!)} geben`}
+            label={`Handy an ${name} geben`}
             onPress={() => {
-              router.push({ pathname: '/mission', params: { day: step.day, slot: step.slot, player: step.player } });
-              // Nach dem Zurückkommen ist von selbst die nächste Person dran.
               onDraw();
+              router.push({ pathname: '/mission', params: { day: step.day, slot: step.slot, player: step.player } });
             }}
           />
         );
       }
       return exposed ? (
         <>
-          {hint('Wer hat die Mission aufgedeckt?')}
-          <PlayerPicker selected={players} onToggle={toggle(1)} exclude={step.player} />
-          <Button label="Eintragen" disabled={!players.length} onPress={() => onDone({ outcome: 'exposed', players })} />
-          <Button label="Zurück" kind="secondary" onPress={() => setExposed(false)} />
+          {hint(`Wer hat die Mission von ${name} aufgedeckt?`)}
+          <Players players={everyone.filter((p) => p !== player)} selected={finder === undefined ? [] : [finder]} onPress={setFinder} />
+          <View style={styles.pair}>
+            <Button label="Zurück" kind="secondary" style={half} onPress={() => setExposed(false)} />
+            <Button label="Eintragen" style={half} disabled={finder === undefined} onPress={() => onDone({ outcome: 'exposed', players: [finder!] })} />
+          </View>
         </>
       ) : (
         <>
           <Button label="Geschafft" onPress={() => onDone({ outcome: 'done' })} />
-          <Button label="Nicht geschafft" kind="secondary" onPress={() => onDone({ outcome: 'failed' })} />
-          <Button label="Wurde enttarnt" kind="secondary" onPress={() => setExposed(true)} />
+          <View style={styles.pair}>
+            <Button label="Nicht geschafft" kind="secondary" style={half} onPress={() => onDone({ outcome: 'failed' })} />
+            <Button label="Enttarnt" kind="secondary" style={half} onPress={() => setExposed(true)} />
+          </View>
         </>
       );
 
     case 'race':
       return (
         <>
-          {hint('Vergleicht nach dem Rennen eure Zeiten. Welches Team war schneller?')}
-          {setup.teams.map((team, i) => (
-            <Button
-              key={i}
-              kind="secondary"
-              label={`${teamName(setup, i)}: ${team.players.map((p) => playerName(state, p)).join(', ')}`}
-              disabled={team.players.length !== 3}
-              onPress={() => onDone({ players: team.players })}
-            />
-          ))}
-          <Button label="Unentschieden" kind="secondary" onPress={() => onDone({ players: [] })} />
+          <Button label="The Race öffnen" onPress={() => router.push({ pathname: '/race', params: { race: id } })} />
+          {hint('Nach dem Rennen: Welches Team war schneller?')}
+          <View style={styles.pair}>
+            {setup.teams.map((team, i) => (
+              <Button key={i} kind="secondary" style={half} label={teamName(setup, i)} disabled={team.players.length !== 3} onPress={() => onDone({ players: team.players })} />
+            ))}
+          </View>
         </>
       );
 
-    case 'word':
-      if (step.part === 'end') return minus(PLAYER_COUNT);
+    case 'word': {
+      if (step.part === 'start') {
+        return (
+          <>
+            {hint(
+              turn.round === 'write'
+                ? `Runde 1: Jeder schreibt heimlich ein Wort. ${turn.player} von ${PLAYER_COUNT} fertig.`
+                : `Runde 2: Jeder stimmt für ein fremdes Wort. ${turn.player} von ${PLAYER_COUNT} fertig.`,
+            )}
+            <Button
+              label={`Handy an ${playerName(state, turn.player)} geben`}
+              onPress={() => router.push({ pathname: '/word', params: { day: step.day, slot: step.slot } })}
+            />
+          </>
+        );
+      }
+      const key = slotKey(step.day, step.slot);
+      const chosen = guilty.includes(player);
       return (
         <>
-          {hint(
-            turn.round === 'write'
-              ? `Runde 1: Jeder schreibt heimlich ein Wort. ${turn.player} von ${PLAYER_COUNT} fertig.`
-              : `Runde 2: Jeder stimmt für ein fremdes Wort. ${turn.player} von ${PLAYER_COUNT} fertig.`,
+          {state.words[key] && (
+            <View style={styles.tally}>
+              <CountButton id={key} player={player} by={-1} />
+              <Text numberOfLines={2} style={[type.headline, styles.centerText, { flex: 1, color: theme.text }]}>„{state.words[key].word}“ gesagt</Text>
+              <CountButton id={key} player={player} by={1} />
+            </View>
           )}
           <Button
-            label={`Handy an ${playerName(state, turn.player)} geben`}
-            onPress={() => router.push({ pathname: '/word', params: { day: step.day, slot: step.slot } })}
+            kind="secondary"
+            label={chosen ? `Keine Minuspunkte für ${name}` : `Minuspunkte für ${name}`}
+            onPress={() => {
+              haptic.select();
+              onGuilty(chosen ? guilty.filter((p) => p !== player) : [...guilty, player]);
+            }}
           />
+          <Button label={guilty.length ? `Eintragen für ${guilty.length} ${guilty.length === 1 ? 'Person' : 'Personen'}` : 'Niemand bekommt Minuspunkte'} onPress={() => onDone({ players: guilty })} />
+        </>
+      );
+    }
+
+    case 'object':
+      return (
+        <>
+          <Button label={`${name} hat das Objekt`} onPress={() => onDone({ players: [player] })} />
+          <Button label="Niemand" kind="secondary" onPress={() => onDone({ players: [] })} />
         </>
       );
 
-    case 'object':
-      return minus(1);
-
-    case 'final':
-      return <Final onDone={onDone} />;
+    case 'final': {
+      const { winner, last } = finalists(state, picked);
+      const rows = standings(state.log);
+      const total = rows.find((r) => r.player === player)!.total;
+      if (winner === undefined || last === undefined) {
+        const sieg = winner === undefined;
+        const allowed = player !== winner && total === rows[sieg ? 0 : rows.length - 1].total;
+        return (
+          <>
+            {hint(`Gleichstand ${sieg ? 'beim Sieg' : 'am Ende der Liste'}. Lasst einen Fremden entscheiden.`)}
+            <Button
+              label={sieg ? `${name} gewinnt` : `${name} nimmt das Objekt mit`}
+              disabled={!allowed}
+              onPress={() => {
+                haptic.select();
+                onPick(sieg ? { winner: player } : { ...picked, last: player });
+              }}
+            />
+          </>
+        );
+      }
+      return (
+        <>
+          <Button label="Reise abschließen" onPress={() => onDone({ players: [winner, last] })} />
+          {(picked.winner !== undefined || picked.last !== undefined) && <Button label="Neu wählen" kind="secondary" onPress={() => onPick({})} />}
+        </>
+      );
+    }
   }
 }
 
-/** Sieger und Letzter. Nur bei Gleichstand muss jemand gewählt werden. */
-function Final({ onDone }: { onDone: (result: StepResult) => void }) {
-  const { state } = useGame();
-  const theme = useTheme();
-  const rows = standings(state.log);
-  const top = rows.filter((r) => r.total === rows[0].total).map((r) => r.player);
-  const bottom = rows.filter((r) => r.total === rows[rows.length - 1].total).map((r) => r.player);
-  const [picked, setPicked] = useState<{ winner?: number; last?: number }>({});
-  const winner = top.length === 1 ? top[0] : picked.winner;
-  const lastChoices = bottom.filter((p) => p !== winner);
-  const last = lastChoices.length === 1 ? lastChoices[0] : picked.last === winner ? undefined : picked.last;
-
-  const block = (title: string, choices: number[], value: number | undefined, choose: (p: number) => void) =>
-    choices.length === 1 ? (
-      <View style={styles.result}>
-        <Avatar player={choices[0]} size={72} />
-        <Text style={[type.headline, { color: theme.text }]}>{playerName(state, choices[0])}</Text>
-        <Text style={[type.footnote, { color: theme.secondary }]}>
-          {title} · {pointsLabel(rows.find((r) => r.player === choices[0])!.total)}
-        </Text>
-      </View>
-    ) : (
-      <View>
-        <Text style={[type.subhead, styles.centerText, { color: theme.secondary }]}>{title}: Gleichstand. Lasst einen Fremden entscheiden.</Text>
-        <PlayerPicker selected={value === undefined ? [] : [value]} onToggle={choose} only={choices} />
-      </View>
-    );
-
-  return (
-    <>
-      {block('Sieg', top, winner, (p) => setPicked((s) => ({ ...s, winner: p })))}
-      {block('Nimmt das Objekt mit', lastChoices, last, (p) => setPicked((s) => ({ ...s, last: p })))}
-      <Button
-        label="Reise abschließen"
-        disabled={winner === undefined || last === undefined}
-        onPress={() => onDone({ players: [winner!, last!] })}
-      />
-    </>
-  );
-}
+const everyone = Array.from({ length: PLAYER_COUNT }, (_, i) => i);
 
 const styles = StyleSheet.create({
   head: { alignItems: 'center', gap: 4, paddingTop: 8 },
-  active: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  top: { flexGrow: 1, gap: 12 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22 },
   action: { padding: 16, gap: 10 },
-  /** Die Karte reicht bis zum unteren Bildschirmrand. */
-  fill: { marginTop: 18, flexGrow: 1 },
-  body: { flexGrow: 1, justifyContent: 'space-between' },
-  foot: { paddingHorizontal: 16, paddingBottom: 4, gap: 4 },
-  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 },
-  skip: { alignItems: 'center' },
+  pair: { flexDirection: 'row', gap: 8 },
+  skips: { flexDirection: 'row', justifyContent: 'space-around', flexWrap: 'wrap', columnGap: 12 },
+  tally: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   centerText: { textAlign: 'center' },
-  result: { alignItems: 'center', gap: 4, paddingVertical: 8 },
   counter: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   count: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   countText: { minWidth: 30, textAlign: 'center' },

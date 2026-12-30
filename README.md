@@ -90,6 +90,9 @@ Apple den ersten Build, das kann Tage dauern.
   oben nach unten. Nur das Finale gibt es einmal. Weitere Geheimmissionen am selben Tag zählen je 1 Punkt.
 - **Farben:** Jede Person wählt in den Einstellungen eine von 15 Farben, keine doppelt. Sie liegt hinter dem Profilbild und färbt die
   aktuelle Quest, wenn die Person dran ist. Schwarz (im dunklen Modus Weiß) heißt: alle zusammen.
+  Ausgewählt wird sie auf der Seite der Person: Profilbild unter der Figur antippen, die Figur wechselt sofort mit.
+- **In der Quest wischen:** Jede Person füllt mit ihrer Figur fast den ganzen Bildschirm. Links und rechts geht es zur nächsten, die
+  Knöpfe am Fuß gelten für die Person, die gerade zu sehen ist (`src/ui/PlayerPager.tsx`).
 - Missionen öffnen im echten Spiel jeden Tag um Mitternacht. Eine offene Mission verschwindet nach
   45 Sekunden sowie beim Verlassen der App.
 

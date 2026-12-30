@@ -28,7 +28,7 @@ export default function SettingsScreen() {
         tiles={state.names.map((_, player) => ({ player, points: pointsLabel(totalScore(state.log, player)) }))}
         onPress={(player) => router.push({ pathname: '/settings/[id]', params: { id: player } })}
       />
-      <Footnote>Tippt auf einen Avatar, um Name und Farbe zu ändern oder den Fortschritt zu sehen.</Footnote>
+      <Footnote>Tippt auf einen Avatar, um Name und Farbe zu ändern oder den Fortschritt zu sehen. Die Farben öffnen sich mit einem Tipp auf das Profilbild.</Footnote>
 
       <ThemeSettings />
 
