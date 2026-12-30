@@ -12,7 +12,7 @@ export const MISSIONS: readonly (readonly string[])[] = [
   ],
   [
     'Bring drei Leute dazu, etwas völlig Belangloses zu fotografieren, zum Beispiel einen Poller.',
-    'Erfinde einen Mailänder Brauch und bring mindestens zwei Leute dazu, ihn mitzumachen.',
+    'Erfinde einen uralten Brauch und bring mindestens zwei Leute dazu, ihn mitzumachen.',
     'Erfinde ein Wort. Zwei andere müssen es von sich aus verwenden.',
     'Gründe einen Geheimclub mit Namen und Regel. Du brauchst zwei Mitglieder, und die anderen dürfen nichts davon erfahren.',
     'Erzähl zwei Leuten getrennt zwei Versionen derselben harmlosen Geschichte, bis sie darüber streiten, welche stimmt.',
@@ -30,10 +30,10 @@ export const MISSIONS: readonly (readonly string[])[] = [
 
 /** Für den letzten Tag: eine leichte Mission je Platz, damit niemand eine alte noch einmal bekommt. */
 export const LAST_DAY_MISSIONS: readonly string[] = [
-  'Bring jemanden dazu, dir seinen liebsten Moment der Reise zweimal zu erzählen.',
+  'Bring jemanden dazu, dir seinen liebsten Moment mit der Gruppe zweimal zu erzählen.',
   'Bring zwei Leute dazu, sich von einem Gegenstand zu verabschieden, zum Beispiel von einer Laterne.',
   'Lass dir von jemandem etwas tragen, das du leicht selbst tragen könntest.',
-  'Bring jemanden dazu, ein italienisches Wort nachzusprechen, das du gerade erfunden hast.',
+  'Bring jemanden dazu, ein Fremdwort nachzusprechen, das du gerade erfunden hast.',
   'Bring zwei Leute dazu, nacheinander auf die Uhr zu schauen, ohne nach der Zeit zu fragen.',
   'Bring jemanden dazu, ein Foto von dir in einer völlig unspektakulären Pose zu machen.',
 ];
@@ -54,7 +54,7 @@ export const EXTRA_MISSIONS: readonly string[] = [
   'Lass dir von zwei Leuten getrennt denselben Weg erklären.',
   'Bring jemanden dazu, mit dir im Gleichschritt zu gehen, bis es auffällt.',
   'Bring jemanden dazu, ein Selfie mit einem Mülleimer zu machen.',
-  'Sag dreimal „Das erinnert mich an Graz“, ohne dass jemand nach dem Grund fragt.',
+  'Sag dreimal „Davon habe ich schon geträumt“, ohne dass jemand nach dem Grund fragt.',
   'Bring jemanden dazu, eine Zahl zwischen eins und zehn zu raten, die du nie auflöst.',
   'Bring zwei Leute dazu, gleichzeitig nach oben zu schauen, wo nichts ist.',
   'Bring jemanden dazu, dir etwas aus dem Gesicht zu wischen, das gar nicht da ist.',

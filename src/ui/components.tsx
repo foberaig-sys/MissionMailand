@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { Children, Fragment, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PLAYER_COUNT, playerName } from '../game/game';
@@ -28,11 +28,23 @@ export function TabStack({ children }: PropsWithChildren) {
   );
 }
 
+/** Höhe der Tableiste am iPhone, ohne den Rand darunter. */
+const TAB_BAR = 50;
+const PAGE_TOP = 8;
+const PAGE_BOTTOM = 32;
+
 /** Scrollende Seite. Mit `title` steht oben ein großer Titel, der beim Scrollen stehen bleibt. */
-export function Page({ title, children }: PropsWithChildren<{ title?: string }>) {
+export function Page({ title, first, children }: PropsWithChildren<{
+  title?: string;
+  /** Füllt den sichtbaren Bereich über der Tableiste; der übrige Inhalt beginnt erst darunter. */
+  first?: (height: number) => ReactNode;
+}>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [scrolled, setScrolled] = useState(false);
+  const [visible, setVisible] = useState(0);
+  // Im Web liegt die Tableiste oben, am iPhone unten über dem Inhalt.
+  const bar = Platform.OS === 'web' ? 0 : Math.max(insets.bottom, TAB_BAR + Math.min(insets.bottom, 34));
   return (
     // Umgekehrte Reihenfolge: iOS sucht die Scrollfläche als erstes Element, etwa für „Tab antippen = nach oben“.
     <View style={{ flex: 1, flexDirection: 'column-reverse', backgroundColor: theme.background }}>
@@ -44,7 +56,9 @@ export function Page({ title, children }: PropsWithChildren<{ title?: string }>)
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={32}
+        onLayout={(e) => setVisible(e.nativeEvent.layout.height)}
         onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)}>
+        {first && visible > 0 && first(visible - bar - PAGE_TOP - PAGE_BOTTOM)}
         {children}
       </ScrollView>
       {title && (
@@ -370,7 +384,7 @@ export function HowTo({ steps }: { steps: readonly string[] }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 32 },
+  page: { paddingHorizontal: GUTTER, paddingTop: PAGE_TOP, paddingBottom: PAGE_BOTTOM },
   pageTitle: { paddingHorizontal: GUTTER + 4, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER + 4, paddingTop: 14, paddingBottom: 4 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: GUTTER, paddingTop: 12, gap: 8 },

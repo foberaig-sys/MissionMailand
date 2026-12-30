@@ -135,19 +135,15 @@ export default function PlayerScreen() {
                 haptic.select();
                 setMixing(true);
               }}
-              style={({ pressed }) => [styles.own, pressed && { opacity: 0.6 }]}>
-              <View style={styles.color}>
-                <View style={[styles.ring, { borderColor: own ? mix.color : 'transparent' }]}>
-                  <View style={[styles.dot, { backgroundColor: own ? mix.color : theme.fill }]}>
-                    <Symbol name={own ? 'checkmark' : 'plus'} size={18} color={own ? mix.on : theme.text} />
-                  </View>
+              style={({ pressed }) => [styles.color, pressed && { transform: [{ scale: 0.92 }] }]}>
+              <View style={[styles.ring, { borderColor: own ? mix.color : 'transparent' }]}>
+                <View style={[styles.dot, styles.plus, { borderColor: own ? mix.on : theme.secondary, backgroundColor: own ? mix.color : 'transparent' }]}>
+                  <Symbol name="plus" size={18} color={own ? mix.on : theme.text} />
                 </View>
               </View>
-              <Text style={[type.body, { flex: 1, color: theme.text }]}>Eigene Farbe</Text>
-              <Symbol name="chevron.right" size={13} color={theme.secondary} />
             </Pressable>
           </View>
-          <Footnote>Mit deiner Farbe leuchtet die aktuelle Quest, wenn du dran bist. Blasse Farben gehören schon jemandem.</Footnote>
+          <Footnote>Mit deiner Farbe leuchtet die aktuelle Quest, wenn du dran bist. Blasse Farben gehören schon jemandem. Über das Plus mischst du eine eigene.</Footnote>
         </>
       )}
       <Text style={[type.subhead, styles.rank, { color: theme.secondary }]}>
@@ -204,8 +200,9 @@ const styles = StyleSheet.create({
   rank: { textAlign: 'center', marginTop: 12 },
   name: { alignSelf: 'stretch', textAlign: 'center', minHeight: 52, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 44 },
   colors: { marginTop: 12, borderRadius: 20, borderCurve: 'continuous', flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 10, paddingHorizontal: 6 },
-  color: { width: '20%', alignItems: 'center', paddingVertical: 4 },
-  own: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 14 },
+  /** 15 Farben und das Plus: vier Reihen zu vier. */
+  color: { width: '25%', alignItems: 'center', paddingVertical: 4 },
+  plus: { borderWidth: 2, borderStyle: 'dashed' },
   ring: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   pencil: { position: 'absolute', right: 2, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },

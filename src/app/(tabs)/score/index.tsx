@@ -8,23 +8,33 @@ import { Button, Card, Footnote, Page, Row, SectionTitle, TextButton } from '../
 import { confirm } from '../../../ui/confirm';
 import { PlayerGrid } from '../../../ui/PlayerGrid';
 
+/** Platz für den Knopf und die Zeile darunter. */
+const FOOT = 90;
+/** Platz für die Überschrift der Einträge. */
+const PEEK = 34;
+
 export default function ScoreScreen() {
   const { state, saveFailed, removeEntry, undoStep } = useGame();
 
   return (
-    <Page title="Punkte">
-      <PlayerGrid
-        tiles={standings(state.log).map(({ player, rank, total }) => ({ player, rank, points: pointsLabel(total) }))}
-        onPress={(player) => router.push({ pathname: '/settings/[id]', params: { id: player } })}
-      />
-      <Footnote alert={saveFailed}>
-        {saveFailed
-          ? 'Das Speichern klappt gerade nicht. Schreibt den Punktestand zusätzlich mit.'
-          : 'Der Punktestand liegt nur auf diesem Handy.'}
-      </Footnote>
-
-      <Button label="Punkte von Hand eintragen" onPress={() => router.push('/entry')} style={{ marginTop: 20 }} />
-
+    <Page
+      title="Punkte"
+      // Rangliste und Knopf füllen den Bildschirm. Gibt es Einträge, schaut ihre Überschrift unten noch hervor.
+      first={(height) => (
+        <>
+          <PlayerGrid
+            height={height - FOOT - (state.log.length ? PEEK : 0)}
+            tiles={standings(state.log).map(({ player, rank, total }) => ({ player, rank, points: pointsLabel(total) }))}
+            onPress={(player) => router.push({ pathname: '/settings/[id]', params: { id: player } })}
+          />
+          <Button label="Punkte von Hand eintragen" onPress={() => router.push('/entry')} style={{ marginTop: 14 }} />
+          <Footnote alert={saveFailed}>
+            {saveFailed
+              ? 'Das Speichern klappt gerade nicht. Schreibt den Punktestand zusätzlich mit.'
+              : 'Der Punktestand liegt nur auf diesem Handy.'}
+          </Footnote>
+        </>
+      )}>
       {state.log.length > 0 && (
         <>
           <SectionTitle>Einträge</SectionTitle>
