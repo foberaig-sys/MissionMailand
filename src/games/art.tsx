@@ -105,6 +105,16 @@ const ART: Record<GameId, (color: string) => ReactNode> = {
       <Eyes x={76} y={68} r={4.500} gap={10} look={[7, -3]} color={WHITE} />
     </>
   ),
+  // Kopf mit Gedankenblase, darin ein Gekritzel.
+  ideas: () => (
+    <>
+      <Circle cx={42} cy={80} r={32} fill={WHITE} />
+      <Eyes x={42} y={78} r={4.500} gap={11} look={[5, -7]} color={BLACK} />
+      <Circle cx={71} cy={60} r={6} fill={BLACK} />
+      <Rect x={36} y={6} width={78} height={44} rx={22} fill={BLACK} />
+      <Path d="M54 32c4-14 11-14 11-3s7 9 10-1 9-9 9 1 7 7 12-3" stroke={WHITE} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
   // Dieselben Wellen wie auf dem Startbildschirm.
   finger: () => (
     <>

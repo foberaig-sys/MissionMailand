@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import * as content from './content';
+import { ideaDeck, ideaPoints, IDEAS, TWISTS } from './ideas';
 import * as logic from './logic';
 
 const card = (value: number, suit: logic.Suit = 'hearts') => ({ value, suit });
@@ -45,5 +46,18 @@ test('Karten: weiße Schrift ist auf jeder Farbe lesbar', () => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     assert.ok(1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5, id);
   }
-  assert.equal(new Set(logic.GAMES.map((g) => g.color)).size, 7);
+  assert.equal(new Set(logic.GAMES.map((g) => g.color)).size, logic.GAMES.length);
+});
+
+test('Kopfkino: Vorrat ohne Doppelte, keine Wiederholung, Punkte', () => {
+  for (const levels of Object.values(IDEAS)) {
+    assert.deepEqual(levels.map((l) => l.length), [30, 30, 30]);
+    assert.equal(new Set(levels.flat()).size, 90);
+    const draw = ideaDeck(levels);
+    assert.equal(new Set(Array.from({ length: 30 }, draw).flatMap((x) => x.words)).size, 90);
+    assert.ok(levels[0].includes(draw().words[0]));
+  }
+  assert.deepEqual(ideaDeck(IDEAS.normal, () => 0)().twists, { mime: TWISTS.mime[0], talk: TWISTS.talk[0], draw: TWISTS.draw[0] });
+  assert.deepEqual(ideaDeck(IDEAS.normal, () => 0.9)().twists, {});
+  assert.deepEqual([ideaPoints(1), ideaPoints(3, 'Nur im Sitzen')], [1, 4]);
 });

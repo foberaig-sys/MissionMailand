@@ -11,6 +11,7 @@ import { Bomb } from '../games/Bomb';
 import { Bus } from '../games/Bus';
 import { Finger } from '../games/Finger';
 import { Forehead } from '../games/Forehead';
+import { Ideas } from '../games/Ideas';
 import { Imposter } from '../games/Imposter';
 import { GAMES, type GameInfo } from '../games/logic';
 import { Scale } from '../games/Scale';
@@ -35,6 +36,7 @@ function Game({ game }: { game: GameInfo }) {
   const [players, setPlayers] = useState(() => Array.from({ length: PLAYER_COUNT }, (_, i) => i));
   const [theme, setTheme] = useState<ThemeId>(state.themes.mode === 'trip' ? state.themes.trip : 'mix');
   const [tieWins, setTieWins] = useState(false);
+  const [spicy, setSpicy] = useState(false);
   const [playing, setPlaying] = useState(false);
 
   if (playing) {
@@ -54,6 +56,8 @@ function Game({ game }: { game: GameInfo }) {
         return <Bluff {...props} />;
       case 'finger':
         return <Finger {...props} />;
+      case 'ideas':
+        return <Ideas {...props} spicy={spicy} />;
     }
   }
 
@@ -77,6 +81,12 @@ function Game({ game }: { game: GameInfo }) {
             <>
               <Label detail="Wasser oder Saft zählt genauso. Aussetzen ist immer erlaubt.">Gleicher Wert zählt als</Label>
               <Segments options={['Falsch', 'Richtig']} value={tieWins ? 1 : 0} onChange={(i) => setTieWins(i === 1)} />
+            </>
+          )}
+          {game.id === 'ideas' && (
+            <>
+              <Label detail={spicy ? 'Anzügliche Begriffe. Passt euch eine Karte nicht, zieht einfach eine neue.' : 'Begriffe für jede Runde.'}>Welche Begriffe?</Label>
+              <Segments options={['Normal', 'Ab 18']} value={spicy ? 1 : 0} onChange={(i) => setSpicy(i === 1)} />
             </>
           )}
           <Button label={enough ? 'Spielen' : `Mindestens ${min} Personen`} disabled={!enough} onPress={() => setPlaying(true)} />

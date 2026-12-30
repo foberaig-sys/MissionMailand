@@ -4,7 +4,7 @@ import type { Themed } from './content';
 
 type Random = () => number;
 
-export type GameId = 'bus' | 'imposter' | 'forehead' | 'bomb' | 'scale' | 'bluff' | 'finger';
+export type GameId = 'bus' | 'imposter' | 'forehead' | 'bomb' | 'scale' | 'bluff' | 'finger' | 'ideas';
 export type GameInfo = {
   id: GameId;
   title: string;
@@ -80,6 +80,16 @@ export const GAMES: readonly GameInfo[] = [
       'Legt alle gleichzeitig einen Finger auf den Bildschirm und haltet still.',
       'Die App lässt einen Finger nach dem anderen ausscheiden.',
       'Wer übrig bleibt, bekommt die Aufgabe.',
+    ],
+  },
+  {
+    id: 'ideas', title: 'Kopfkino', tagline: 'Vorspielen, erklären oder zeichnen.', color: '#4A5568', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
+    how: [
+      'Du siehst geheim drei Begriffe. Der leichte bringt 1 Punkt, der schwere 3.',
+      'Such dir einen aus und entscheide: Pantomime, Erklären oder Zeichnen.',
+      'Manchmal gibt es eine Extra-Regel. Sie bringt 1 Punkt mehr.',
+      'Die anderen haben 60 Sekunden zum Raten.',
+      'Erraten: Du und die Person, die es erraten hat, bekommt beide die Punkte.',
     ],
   },
 ];
