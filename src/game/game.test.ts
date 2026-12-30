@@ -366,6 +366,19 @@ test('Farben: 15 zur Auswahl, keine doppelt', () => {
   assert.deepEqual(game.startGame(state).colors, state.colors);
 });
 
+test('Tagespunkte: Die Einträge ergeben zusammen den Tag, auch am Maximum', () => {
+  const events = [...EVENTS, ...EVENTS, ...EVENTS];
+  const log = events.map((e, i) => ({ id: `${i}`, player: i % 2, event: e.id, day: (i * 7) % DAYS.length }));
+  for (const day of DAYS.keys()) {
+    const effects = game.dayEffects(log, day);
+    assert.equal(Object.keys(effects).length, log.filter((x) => x.day === day).length);
+    for (const player of [0, 1, 2]) {
+      const sum = log.filter((x) => x.day === day && x.player === player).reduce((n, x) => n + effects[x.id], 0);
+      assert.equal(sum, game.dayScore(log, player, day));
+    }
+  }
+});
+
 test('Eigene Farben: jede mischbar, gespeichert, lesbar und nicht doppelt', () => {
   const state = game.setColor(real(), 0, '#12AB9F');
   assert.equal(state.colors[0], '#12AB9F');

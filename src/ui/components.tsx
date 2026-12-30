@@ -128,8 +128,8 @@ export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, scro
   footer?: ReactNode;
   /** Reicht bis unter die Statusleiste und braucht deshalb oben Abstand. */
   fullScreen?: boolean;
-  /** Füllt den sichtbaren Bereich ganz aus; der übrige Inhalt beginnt erst darunter. `showMore` blättert dorthin. */
-  first?: (showMore: () => void) => ReactNode;
+  /** Füllt den sichtbaren Bereich ganz aus; der übrige Inhalt beginnt erst darunter. `showMore` blättert dorthin, `height` ist die Höhe des Bereichs. */
+  first?: (showMore: () => void, height: number) => ReactNode;
   /** Zugriff auf den rollenden Bereich, etwa zum Mitrollen beim Ziehen. */
   scroller?: Pick<ScrollViewProps, 'scrollEnabled' | 'onScroll' | 'onLayout'> & { ref: Ref<ComponentRef<typeof ScrollView>> };
 }>) {
@@ -138,6 +138,7 @@ export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, scro
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [visible, setVisible] = useState(0);
   const [firstHeight, setFirstHeight] = useState(0);
+  const room = visible - 8 - Math.max(insets.bottom, 16);
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <View style={[styles.sheetHeader, fullScreen && { paddingTop: insets.top + 8 }]}>
@@ -158,8 +159,8 @@ export function Sheet({ title, close = 'Fertig', footer, fullScreen, first, scro
         }}
         contentContainerStyle={[styles.page, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>
         {first && (
-          <View style={{ minHeight: visible - 8 - Math.max(insets.bottom, 16) }} onLayout={(e) => setFirstHeight(e.nativeEvent.layout.height)}>
-            {first(() => scroll.current?.scrollTo({ x: 0, y: firstHeight, animated: true }))}
+          <View style={{ minHeight: room }} onLayout={(e) => setFirstHeight(e.nativeEvent.layout.height)}>
+            {first(() => scroll.current?.scrollTo({ x: 0, y: firstHeight, animated: true }), room)}
           </View>
         )}
         {children}

@@ -375,6 +375,15 @@ export function standings(log: LogEntry[]): Standing[] {
 export const dayScore = (log: LogEntry[], player: number, day: number) =>
   totalScore(log.filter((x) => x.day <= day), player) - totalScore(log.filter((x) => x.day < day), player);
 
+/** Was jeder Eintrag eines Tages wirklich bringt, nach Kennung. Zusammen ergibt das je Person `dayScore`. */
+export function dayEffects(log: LogEntry[], day: number): Record<string, number> {
+  const before = log.filter((x) => x.day < day);
+  const today = log.filter((x) => x.day === day);
+  return Object.fromEntries(
+    today.map((entry, i) => [entry.id, totalScore([...before, ...today.slice(0, i + 1)], entry.player) - totalScore([...before, ...today.slice(0, i)], entry.player)]),
+  );
+}
+
 /** 2 → "+2", -1 → "−1", 0 → "0" */
 export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 
