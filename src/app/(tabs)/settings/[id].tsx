@@ -1,12 +1,14 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { CATEGORIES, COLORS, DAYS, kindOf, type Slot } from '../../../game/content';
-import { categoryScores, dayScore, playerName, PLAYER_COUNT, pointsLabel, signed, standings, type GameState } from '../../../game/game';
+import { alike, isHex } from '../../../game/color';
+import { categoryScores, colorOf, dayScore, playerName, PLAYER_COUNT, pointsLabel, signed, standings, type GameState } from '../../../game/game';
 import { partSteps } from '../../../game/plan';
 import { useGame } from '../../../store';
 import { Avatar } from '../../../ui/Avatar';
+import { ColorPicker } from '../../../ui/ColorPicker';
 import { Card, Footnote, Page, Points, Row, SectionTitle } from '../../../ui/components';
 import { Figure } from '../../../ui/Figure';
 import { haptic } from '../../../ui/haptics';
@@ -33,21 +35,28 @@ export default function PlayerScreen() {
   const [editing, setEditing] = useState(false);
   /** Die Farben klappen direkt unter der Figur auf, damit man die Wirkung sofort sieht. */
   const [palette, setPalette] = useState(false);
+  const [mixing, setMixing] = useState(false);
+  const mix = colorOf(state, player);
+  const own = isHex(mix.id);
+  const twin = own ? state.names.findIndex((_, p) => p !== player && alike(colorOf(state, p).color, mix.color)) : -1;
   const { height } = useWindowDimensions();
   const swap = state.swaps[player];
 
   return (
     <Page>
-      <Figure player={player} stage={Math.min(height * 0.42, 400)} />
+      {/* Beim Ziehen in der Palette soll iOS nicht zur Übersicht zurückwischen. */}
+      <Stack.Screen options={{ gestureEnabled: !(palette && mixing) }} />
+      <Figure player={player} stage={Math.min(height * (height < 700 ? 0.32 : 0.42), 400)} />
       <View style={styles.head}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Farbe ändern, jetzt ${COLORS.find((c) => c.id === state.colors[player])?.name}`}
+          accessibilityLabel={`Farbe ändern, jetzt ${mix.name}`}
           accessibilityState={{ expanded: palette }}
           onPress={() => {
             haptic.select();
             input.current?.blur();
             setPalette(!palette);
+            setMixing(false);
           }}
           style={({ pressed }) => pressed && { transform: [{ scale: 0.95 }] }}>
           <Avatar player={player} size={64} />
@@ -80,7 +89,15 @@ export default function PlayerScreen() {
           )}
         </View>
       </View>
-      {palette && (
+      {palette && mixing && (
+        <ColorPicker
+          color={mix.color}
+          note={twin >= 0 ? `Sehr ähnlich wie die Farbe von ${playerName(state, twin)}.` : undefined}
+          onChange={(hex) => setColor(player, hex)}
+          onClose={() => setMixing(false)}
+        />
+      )}
+      {palette && !mixing && (
         <>
           <View style={[styles.colors, { backgroundColor: theme.card }]}>
             {COLORS.map(({ id, name, color, on }) => {
@@ -110,6 +127,25 @@ export default function PlayerScreen() {
                 </Pressable>
               );
             })}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Eigene Farbe mischen"
+              accessibilityState={{ selected: own }}
+              onPress={() => {
+                haptic.select();
+                setMixing(true);
+              }}
+              style={({ pressed }) => [styles.own, pressed && { opacity: 0.6 }]}>
+              <View style={styles.color}>
+                <View style={[styles.ring, { borderColor: own ? mix.color : 'transparent' }]}>
+                  <View style={[styles.dot, { backgroundColor: own ? mix.color : theme.fill }]}>
+                    <Symbol name={own ? 'checkmark' : 'plus'} size={18} color={own ? mix.on : theme.text} />
+                  </View>
+                </View>
+              </View>
+              <Text style={[type.body, { flex: 1, color: theme.text }]}>Eigene Farbe</Text>
+              <Symbol name="chevron.right" size={13} color={theme.secondary} />
+            </Pressable>
           </View>
           <Footnote>Mit deiner Farbe leuchtet die aktuelle Quest, wenn du dran bist. Blasse Farben gehören schon jemandem.</Footnote>
         </>
@@ -169,6 +205,7 @@ const styles = StyleSheet.create({
   name: { alignSelf: 'stretch', textAlign: 'center', minHeight: 52, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 44 },
   colors: { marginTop: 12, borderRadius: 20, borderCurve: 'continuous', flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 10, paddingHorizontal: 6 },
   color: { width: '20%', alignItems: 'center', paddingVertical: 4 },
+  own: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 14 },
   ring: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   pencil: { position: 'absolute', right: 2, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },

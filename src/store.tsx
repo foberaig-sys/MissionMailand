@@ -15,7 +15,7 @@ type Store = {
   /** Speichern ist fehlgeschlagen: Stand nur im Arbeitsspeicher. */
   saveFailed: boolean;
   setName: (player: number, name: string) => void;
-  /** Wählt eine Farbe, die noch niemand hat. */
+  /** Wählt eine Farbe, die noch niemand hat: eine feste oder eine eigene als „#RRGGBB“. */
   setColor: (player: number, id: string) => void;
   /** Übernimmt alle Farben vom anderen Handy. */
   setColors: (colors: string[]) => void;

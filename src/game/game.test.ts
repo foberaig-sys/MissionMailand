@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { alike, contrast, inkOn, isHex, toHex, toHsv } from './color';
 import { COLORS, DAYS, EVENTS, EXTRA_MISSIONS, LAST_DAY_MISSIONS, MISSIONS, REPLACEMENTS, TEST_MISSIONS, TEST_REPLACEMENT, DEFAULT_PLAN } from './content';
 import { castVote, playerOf, submitWord } from './ballot';
 import { questsFor, SIDEQUESTS } from './sidequests';
@@ -363,6 +364,25 @@ test('Farben: 15 zur Auswahl, keine doppelt', () => {
   assert.equal(game.setColor(state, 1, 'gibtsnicht'), state);
   assert.equal(game.setColor(state, 1, 'blue').colors[1], 'blue', 'die alte Farbe ist wieder frei');
   assert.deepEqual(game.startGame(state).colors, state.colors);
+});
+
+test('Eigene Farben: jede mischbar, gespeichert, lesbar und nicht doppelt', () => {
+  const state = game.setColor(real(), 0, '#12AB9F');
+  assert.equal(state.colors[0], '#12AB9F');
+  assert.equal(game.parseState(JSON.stringify(state), new Date()).colors[0], '#12AB9F');
+  assert.equal(game.setColor(state, 1, '#12AB9F'), state);
+  for (const bad of ['#12ab9f', '#FFF', 'red;', '#12AB9G']) assert.equal(game.setColor(state, 1, bad), state);
+  assert.equal(game.setColor(state, 1, '#F487B6').colors[1], 'pink', 'genau eine feste Farbe');
+  for (const { color, on } of COLORS) {
+    assert.equal(toHex(toHsv(color)), color);
+    assert.ok(contrast(color, inkOn(color)) >= contrast(color, on));
+  }
+  assert.ok(alike('#F28C28', '#F0902E') && !alike('#F28C28', '#F7C51E'));
+  for (let h = 0; h < 360; h += 7) for (const s of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) {
+    const hex = toHex({ h, s, v });
+    assert.ok(isHex(hex) && contrast(hex, inkOn(hex)) >= 4);
+    assert.equal(toHex(toHsv(hex)), hex);
+  }
 });
 
 test('Geänderter Faden löscht nur Ergebnisse, die keinen Platz mehr haben', () => {

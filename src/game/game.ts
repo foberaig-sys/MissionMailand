@@ -23,6 +23,7 @@ import {
   type ScoreEvent,
   type Slot,
 } from './content';
+import { inkOn, isHex } from './color';
 import { DEFAULT_THEMES, ideaOf, isTheme, parseThemes, THEME_MISSIONS, themeFor, type IdeaTopic, type ThemeId, type ThemeSetting } from './themes';
 
 export const PLAYER_COUNT = 6;
@@ -245,15 +246,22 @@ export function parseState(raw: string | null, now: Date): GameState {
 /** Schlüssel wie „1“ oder „1~2“. */
 const isSlotKey = (key: string) => /^\d(~[1-9]\d?)?$/.test(key) && Number(key[0]) < DAYS.length;
 
+/** Farbe zu ihrer Kennung: eine der festen oder eine eigene als „#RRGGBB“. */
+export const colorFor = (id: unknown): PlayerColor | undefined =>
+  COLORS.find((c) => c.id === id) ?? (isHex(id) ? { id, name: 'Eigene Farbe', color: id, on: inkOn(id) } : undefined);
+
 /** Gespeicherte Farben. Fehlt eine, ist unbekannt oder doppelt, gelten die Standardfarben. */
 export function parseColors(raw: unknown): string[] {
-  const valid = Array.isArray(raw) && raw.length === PLAYER_COUNT && new Set(raw).size === PLAYER_COUNT && raw.every((id) => COLORS.some((c) => c.id === id));
+  const valid = Array.isArray(raw) && raw.length === PLAYER_COUNT && new Set(raw).size === PLAYER_COUNT && raw.every((id) => colorFor(id) !== undefined);
   return valid ? [...raw] : [...DEFAULT_COLORS];
 }
-export const colorOf = (state: GameState, player: number): PlayerColor => COLORS.find((c) => c.id === state.colors[player])!;
+export const colorOf = (state: GameState, player: number): PlayerColor => colorFor(state.colors[player])!;
 /** Wählt eine Farbe. Hat sie schon jemand anderes, ändert sich nichts. */
-export const setColor = (state: GameState, player: number, id: string): GameState =>
-  state.colors.includes(id) || !COLORS.some((c) => c.id === id) ? state : { ...state, colors: state.colors.map((c, i) => (i === player ? id : c)) };
+export function setColor(state: GameState, player: number, choice: string): GameState {
+  // Trifft die Palette genau eine feste Farbe, ist es diese. So bleibt sie auch dann nur einmal vergeben.
+  const id = COLORS.find((c) => c.color === choice)?.id ?? choice;
+  return state.colors.includes(id) || !colorFor(id) ? state : { ...state, colors: state.colors.map((c, i) => (i === player ? id : c)) };
+}
 
 export const playerName = (state: GameState, player: number) =>
   state.names[player]?.trim() || `Person ${player + 1}`;
