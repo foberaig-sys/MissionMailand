@@ -37,6 +37,7 @@ function Game({ game }: { game: GameInfo }) {
   const [theme, setTheme] = useState<ThemeId>(state.themes.mode === 'trip' ? state.themes.trip : 'mix');
   const [tieWins, setTieWins] = useState(false);
   const [spicy, setSpicy] = useState(false);
+  const [taps, setTaps] = useState(false);
   const [playing, setPlaying] = useState(false);
 
   if (playing) {
@@ -55,7 +56,7 @@ function Game({ game }: { game: GameInfo }) {
       case 'bluff':
         return <Bluff {...props} />;
       case 'finger':
-        return <Finger {...props} />;
+        return <Finger {...props} taps={taps} />;
       case 'ideas':
         return <Ideas {...props} spicy={spicy} />;
     }
@@ -87,6 +88,12 @@ function Game({ game }: { game: GameInfo }) {
             <>
               <Label detail={spicy ? 'Anzügliche Begriffe. Passt euch eine Karte nicht, zieht einfach eine neue.' : 'Begriffe für jede Runde.'}>Welche Begriffe?</Label>
               <Segments options={['Normal', 'Ab 18']} value={spicy ? 1 : 0} onChange={(i) => setSpicy(i === 1)} />
+            </>
+          )}
+          {game.id === 'finger' && (
+            <>
+              <Label detail={taps ? 'Jeder tippt einmal, der Punkt bleibt liegen.' : 'Alle halten gleichzeitig einen Finger. Mehr als fünf erkennt das iPhone nicht.'}>Wie viele seid ihr?</Label>
+              <Segments options={['Bis 5', 'Bis 8']} value={taps ? 1 : 0} onChange={(i) => setTaps(i === 1)} />
             </>
           )}
           <Button label={enough ? 'Spielen' : `Mindestens ${min} Personen`} disabled={!enough} onPress={() => setPlaying(true)} />

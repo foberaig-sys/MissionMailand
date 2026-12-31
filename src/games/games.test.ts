@@ -22,7 +22,7 @@ test('Busfahren: Tipps, Gleichstand und Kartenspiel', () => {
 });
 
 test('Vorräte: vollständig, ohne Doppelte, keine Wiederholung vor dem Ende', () => {
-  for (const pool of [content.TERMS, content.PROMPTS, content.DARES]) {
+  for (const pool of [content.TERMS, content.PROMPTS]) {
     const all = Object.values(pool).flat();
     assert.equal(new Set(all).size, all.length);
   }

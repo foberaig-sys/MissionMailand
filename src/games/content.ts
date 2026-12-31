@@ -84,12 +84,3 @@ export const FACTS: Pool<{ question: string; answer: string }> = {
     { question: 'An welchem Tag ist der Internationale Tag der Freundschaft?', answer: 'Am 30. Juli' },
   ],
 };
-
-/** Letzter Finger: was die ausgeloste Person tun muss. */
-export const DARES: Pool<string> = {
-  food: ['Du zahlst die nächste Runde Kaffee.', 'Du bestellst beim nächsten Essen für alle.', 'Du suchst das nächste Lokal aus.', 'Du holst allen etwas Süßes.', 'Du gibst jemandem deinen nächsten ersten Bissen ab.', 'Du beschreibst dein letztes Essen wie ein Sternekoch.', 'Du räumst nach dem nächsten Essen für alle auf.', 'Du lässt dir dein nächstes Getränk von den anderen aussuchen.'],
-  italy: ['Du fragst jemanden nach dem Weg zu einem Ort, den es nicht gibt.', 'Du schleichst zehn Meter wie ein Geheimagent.', 'Du lässt dich eine Minute lang mit geschlossenen Augen führen.', 'Du redest eine Minute lang nur mit den Händen.', 'Du nimmst die nächste Mutprobe an, die der Gruppe einfällt.', 'Du flüsterst bis zum nächsten Spiel.', 'Du hältst eine Rede über das Nächste, das ihr seht.', 'Du gehst bis zum nächsten Spiel nur rückwärts.'],
-  party: ['Du bringst den nächsten Trinkspruch aus.', 'Du tanzt 20 Sekunden ohne Musik.', 'Du bestimmst das nächste Lied und singst mit.', 'Du startest einen Countdown für irgendetwas.', 'Du forderst jemanden zum Tanzduell heraus.', 'Du zeigst deinen besten Tanzschritt.', 'Du holst dir drei High-Fives von Leuten, die nicht damit rechnen.', 'Du stößt mit jedem einzeln an, auch mit Wasser.'],
-  show: ['Du spielst eine Filmszene, bis jemand sie errät.', 'Du sprichst eine Minute wie ein Nachrichtensprecher.', 'Du hältst eine Oscar-Dankesrede.', 'Du machst die Stimme einer Person aus der Gruppe nach.', 'Du singst den Refrain deines Lieblingslieds.', 'Du bewegst dich 30 Sekunden in Zeitlupe.', 'Du stellst dich so vor, als wärst du weltberühmt.', 'Du kommentierst die nächste Minute wie ein Sportreporter.'],
-  friends: ['Du machst jedem ein ehrliches Kompliment.', 'Du verrätst etwas, das noch niemand hier weiß.', 'Du beantwortest eine Frage der Gruppe ehrlich.', 'Du trägst eine Stunde die Tasche einer anderen Person.', 'Du erzählst deine peinlichste Geschichte.', 'Du machst das nächste Gruppenfoto und suchst die Pose aus.', 'Du zeigst das letzte Foto auf deinem Handy.', 'Du bekommst bis zum Abend einen neuen Spitznamen.'],
-};

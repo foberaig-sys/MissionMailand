@@ -75,11 +75,12 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'finger', title: 'Letzter Finger', tagline: 'Alle Finger drauf. Einer bleibt übrig.', color: '#2563C9', crowd: '2 bis 5 Personen', themed: true,
+    id: 'finger', title: 'Letzter Finger', tagline: 'Alle Finger drauf. Einer bleibt übrig.', color: '#2563C9', crowd: '2 bis 8 Personen', themed: false,
     how: [
-      'Legt alle gleichzeitig einen Finger auf den Bildschirm und haltet still.',
-      'Die App lässt einen Finger nach dem anderen ausscheiden.',
-      'Wer übrig bleibt, bekommt die Aufgabe.',
+      'Bis 5 Personen: Legt alle gleichzeitig einen Finger auf den Bildschirm und haltet still.',
+      'Bis 8 Personen: Tippt nacheinander auf eine freie Stelle und merkt euch die Farbe eures Punkts. Noch einmal antippen entfernt ihn.',
+      'Die App lässt einen Punkt nach dem anderen ausscheiden.',
+      'Wer übrig bleibt, ist es. Was das bedeutet, macht ihr euch vorher aus.',
     ],
   },
   {

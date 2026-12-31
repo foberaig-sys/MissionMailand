@@ -134,7 +134,7 @@ npm run typecheck  # TypeScript
 | `src/game/ballot.ts` | Auslosung des Tabuworts: schreiben, abstimmen, Los |
 | `src/game/themes.ts` | Themen: Missionen, Tabuwörter, Objekte, Führungen und Siegerehrungen je Thema |
 | `src/game/sidequests.ts` | Fragen der Sidequests je Thema (Deutsch, Italienisch, Englisch) |
-| `src/games/content.ts` | Begriffe, Fragen und Aufgaben der Mini-Games je Thema |
+| `src/games/content.ts` | Begriffe und Fragen der Mini-Games je Thema |
 | `src/games/wordCards.ts` | Begriffe und Extra-Regeln für Kopfkino, normal und ab 18 |
 | `src/games/logic.ts` | Mini-Games: Namen, Farben, Anleitung und Regeln |
 | `src/games/art.tsx`, `cards.tsx` | Zeichen der Mini-Games und Spielkarten |
