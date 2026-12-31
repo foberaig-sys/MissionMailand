@@ -132,6 +132,7 @@ npm run typecheck  # TypeScript
 | `src/game/content.ts` | Missionen, Reisetage, Punkte, Regeln, Standard für den roten Faden (`DEFAULT_PLAN`) |
 | `src/game/plan.ts` | Ablauf: Schritte eines Tages, Überspringen, roten Faden ändern, Anleitung |
 | `src/game/ballot.ts` | Auslosung des Tabuworts: schreiben, abstimmen, Los |
+| `src/game/seed.ts` | Das Los eines Spiels: verteilt die Missionen in jedem Spiel anders |
 | `src/game/themes.ts` | Themen: Missionen, Tabuwörter, Objekte, Führungen und Siegerehrungen je Thema |
 | `src/game/sidequests.ts` | Fragen der Sidequests je Thema (Deutsch, Italienisch, Englisch) |
 | `src/games/content.ts` | Begriffe und Fragen der Mini-Games je Thema |

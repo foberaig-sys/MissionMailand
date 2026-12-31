@@ -14,6 +14,7 @@ import type { Marker, VideoData } from '../race/page/messages';
 import * as race from '../race/race';
 import { raceActions, raceIdOf, setupOf, useRace, useSimulation } from '../race/store';
 import { hasVideo, saveVideo, shareVideo } from '../race/videoFile';
+import { mixed } from '../game/seed';
 import { themeFor, TOURS, type ThemeId } from '../game/themes';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
@@ -571,10 +572,11 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
 /** Vorschlag, worum es in der falschen Führung geht. */
 function TourIdea({ seed }: { seed: number }) {
   const theme = useTheme();
-  const fixed = themeFor(useGame().state.themes, 'race');
+  const { themes, seed: lot } = useGame().state;
+  const fixed = themeFor(themes, 'race');
   const [own, setOwn] = useState<ThemeId>('mix');
   const [at, setAt] = useState(seed);
-  const tours = TOURS[fixed ?? own];
+  const tours = mixed(TOURS[fixed ?? own], lot, 'tours');
   return (
     <View style={[styles.tour, { backgroundColor: theme.background }]}>
       {!fixed && <ThemeStrip value={own} onChange={setOwn} />}

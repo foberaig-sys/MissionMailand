@@ -64,7 +64,7 @@ export default function SettingsScreen() {
           onPress={() =>
             confirm(
               'Spiel zurücksetzen?',
-              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen, Farben, PINs, Themen und roter Faden bleiben.',
+              'Alle Punkte, Tausche und erledigten Schritte sind dann weg. Namen, Farben, PINs, Themen und roter Faden bleiben. Die Missionen werden neu ausgelost.',
               'Zurücksetzen',
               reset,
             )

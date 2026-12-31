@@ -8,6 +8,7 @@ import { questsFor, SIDEQUESTS } from './sidequests';
 import * as themes from './themes';
 import * as game from './game';
 import * as plan from './plan';
+import { newSeed } from './seed';
 
 const before = new Date(2026, 11, 28);
 const during = new Date(2026, 11, 31);
@@ -95,6 +96,7 @@ test('Rangliste sortiert und teilt Plätze bei Gleichstand', () => {
 
 test('Gespeicherter Stand übersteht Speichern und Laden, Defektes fällt weg', () => {
   const state: game.GameState = {
+    seed: 77,
     phase: 'real',
     names: ['A', '', '', '', '', 'F'],
     colors: ['red', 'green', 'violet', 'orange', 'teal', 'blue'],
@@ -472,4 +474,46 @@ test('Themen: ganze Quest, je Challenge oder frei; gezogene Missionen behalten i
   assert.equal(game.missionFor({ ...state, themes: { ...state.themes, mode: 'trip', trip: 'food' } }, 0, 0).text, themes.THEME_MISSIONS.party.easy[0]);
   assert.equal(game.startGame(state).themes.mode, 'player');
   assert.deepEqual(game.startGame(state).picked, {});
+});
+
+test('Los: jedes Spiel verteilt anders, nichts kommt doppelt vor, und ohne Los bleibt alles beim Alten', () => {
+  const people = Array.from({ length: 6 }, (_, p) => p);
+  const texts = (state: game.GameState) => DAYS.flatMap((_, day) => people.map((p) => game.missionFor(state, p, day).text));
+  for (const { id } of themes.THEMES) {
+    for (let seed = 1; seed <= 60; seed++) {
+      const state = { ...withThemes({ trip: id }), seed };
+      const all = [...texts(state), ...people.map((p) => game.missionFor(state, p, 1, 'mission~2').text)];
+      assert.ok(all.every(Boolean));
+      assert.equal(new Set(all).size, 30, `${id} ${seed}`);
+      assert.deepEqual(texts(state), texts(state));
+      // Fair: über die ersten drei Tage hat jede Person genau eine schwere Mission.
+      for (const p of people) assert.equal([0, 1, 2].filter((d) => game.missionFor(state, p, d).points === 2).length, 1);
+      const swapped = people.map((p) => game.missionFor({ ...state, swaps: { [p]: '0' } }, p, 0).text);
+      assert.deepEqual([...swapped].sort(), [...REPLACEMENTS].sort());
+      assert.equal(new Set(people.flatMap((p) => themes.wordsFor(id, p, 1, seed))).size, 18);
+    }
+  }
+  // Wählt jede Person ihr Thema selbst, trifft der bunte Mix nie die Mission einer anderen.
+  for (let seed = 1; seed <= 200; seed++) {
+    const own = { ...withThemes({ mode: 'player' }), seed };
+    const picked = Object.fromEntries(DAYS.flatMap((_, d) => people.map((p) => [game.pickKey(p, d, 'mission'), themes.THEMES[(p + d + seed) % 6].id])));
+    assert.equal(new Set(texts({ ...own, picked })).size, 24);
+  }
+  const mixes = Array.from({ length: 40 }, (_, i) => texts({ ...real(), seed: i + 1 }));
+  assert.ok(new Set(mixes.flat()).size > 120);
+  assert.equal(game.missionFor(real(), 3, 0).text, MISSIONS[0][3]);
+  assert.deepEqual([newSeed(() => 0) > 0, Number.isSafeInteger(newSeed(() => 0.9999999))], [true, true]);
+  assert.equal(game.parseState(JSON.stringify({ ...real(), seed: 77 }), new Date()).seed, 77);
+  assert.equal(game.parseState(JSON.stringify({ ...real(), seed: 'x' }), new Date()).seed, 0);
+  assert.equal(game.startGame(game.emptyState(), 5).seed, 5);
+});
+
+test('Gezogene Missionen lassen sich wieder öffnen, bis sie aufgelöst sind', () => {
+  let state = real();
+  assert.deepEqual(plan.openMissions(state), []);
+  const draw = plan.partSteps(0, 'mission', 'draw');
+  state = plan.completeStep(plan.completeStep(plan.completeStep(state, draw[1], {}), draw[4], {}), draw[2], { skipped: true });
+  assert.deepEqual(plan.openMissions(state), [{ day: 0, slot: 'mission', players: [1, 4] }]);
+  state = plan.completeStep(state, plan.partSteps(0, 'mission', 'reveal')[1], { outcome: 'done' });
+  assert.deepEqual(plan.openMissions(state)[0].players, [4]);
 });

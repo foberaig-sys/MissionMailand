@@ -1,7 +1,7 @@
 // Vorrat der Mini-Games je Thema. „Bunter Mix“ zieht aus allen Themen.
-import type { ThemeId } from '../game/themes';
+import type { Themed } from '../game/themes';
 
-export type Themed = Exclude<ThemeId, 'mix'>;
+export type { Themed };
 type Pool<T> = Record<Themed, readonly T[]>;
 
 /** Begriffe für Imposter und Stirnraten. */

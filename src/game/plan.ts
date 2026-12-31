@@ -67,7 +67,7 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
     background: true,
     how: [
       'Gebt das Handy am Morgen reihum weiter. Wer dran ist, öffnet die eigene Mission mit der PIN und liest sie allein.',
-      'Tippt auf „Verstecken“, bevor ihr das Handy weitergebt.',
+      'Tippt auf „Verstecken“, bevor ihr das Handy weitergebt. Vergessen? Unter „Fortschritt“ tippt ihr auf euer Bild und öffnet sie wieder.',
       'Erfüllt eure Mission bis zum Abendessen, ohne dass euch jemand enttarnt.',
       'Jeder hat 2 Anschuldigungen pro Tag. Wer richtig liegt, bekommt 1 Punkt. Eine falsche kostet 1 Punkt.',
       'Beim Abendessen verrät jede Person reihum ihre Mission und ob sie geschafft ist.',
@@ -378,3 +378,15 @@ export function mostViolations(state: GameState, key: string): number[] {
   const most = Math.max(0, ...counts);
   return most === 0 ? [] : everyone.filter((p) => counts[p] === most);
 }
+
+/** Gezogene Missionen, die noch nicht aufgelöst sind, die neueste zuerst. Ihre Besitzer dürfen sie jederzeit ansehen. */
+export const openMissions = (state: GameState): { day: number; slot: Slot; players: number[] }[] =>
+  allChallenges(state.plan)
+    .filter(({ slot }) => kindOf(slot) === 'mission')
+    .map(({ day, slot }) => {
+      const reveals = partSteps(day, slot, 'reveal');
+      const drawn = partSteps(day, slot, 'draw').filter((s, i) => state.done[s.id] && !state.done[s.id].skipped && !state.done[reveals[i].id]);
+      return { day, slot, players: drawn.map((s) => s.player!) };
+    })
+    .filter(({ players }) => players.length > 0)
+    .reverse();

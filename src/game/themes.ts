@@ -1,6 +1,8 @@
 // Themen und ihre Vorräte an Vorschlägen für jede Challenge. Die Fragen der Sidequests stehen in sidequests.ts.
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { mixed } from './seed';
+
 /** Kennungen werden gespeichert: nicht umbenennen. */
 export const THEMES = [
   { id: 'mix', title: 'Bunter Mix', text: 'Jedes Mal eine neue Überraschung', symbol: 'shuffle' },
@@ -13,7 +15,7 @@ export const THEMES = [
 ] as const satisfies readonly { id: string; title: string; text: string; symbol: SFSymbol }[];
 
 export type ThemeId = (typeof THEMES)[number]['id'];
-type Themed = Exclude<ThemeId, 'mix'>;
+export type Themed = Exclude<ThemeId, 'mix'>;
 
 /** Wofür es Themen gibt: alle Challenges und beide Sidequests. */
 export const TOPICS = [
@@ -259,8 +261,8 @@ export const WORDS: Record<ThemeId, readonly string[]> = {
 };
 
 /** Drei Vorschläge für einen Platz. An einem Tag überschneiden sich zwei Plätze nie. */
-export const wordsFor = (theme: ThemeId, player: number, day: number): string[] =>
-  [0, 1, 2].map((i) => WORDS[theme][(player * 3 + day * 7 + i) % WORDS[theme].length]);
+export const wordsFor = (theme: ThemeId, player: number, day: number, seed = 0): string[] =>
+  [0, 1, 2].map((i) => mixed(WORDS[theme], seed, `${theme}/words`)[(player * 3 + day * 7 + i) % WORDS[theme].length]);
 
 export type Idea = { title: string; text: string };
 

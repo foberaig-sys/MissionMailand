@@ -24,7 +24,8 @@ import {
   type Slot,
 } from './content';
 import { inkOn, isHex } from './color';
-import { DEFAULT_THEMES, ideaOf, isTheme, parseThemes, THEME_MISSIONS, themeFor, type IdeaTopic, type ThemeId, type ThemeSetting } from './themes';
+import { mixed } from './seed';
+import { DEFAULT_THEMES, ideaOf, isTheme, parseThemes, THEME_MISSIONS, themeFor, THEMES, type IdeaTopic, type Themed, type ThemeId, type ThemeSetting } from './themes';
 
 export const PLAYER_COUNT = 6;
 export const PIN_LENGTH = 4;
@@ -56,6 +57,8 @@ export type Appearance = 'auto' | 'light' | 'dark';
 export type Phase = 'test' | 'real';
 
 export type GameState = {
+  /** Das Los dieses Spiels: Es bestimmt, wer welche Mission bekommt. 0 = noch die feste Verteilung. */
+  seed: number;
   /** Vor der Reise Testmissionen, ab GAME_START das echte Spiel. Wechselt nur in diese Richtung. */
   phase: Phase;
   names: string[];
@@ -91,6 +94,7 @@ export type GameState = {
 };
 
 export const emptyState = (): GameState => ({
+  seed: 0,
   phase: 'test',
   names: Array(PLAYER_COUNT).fill(''),
   colors: [...DEFAULT_COLORS],
@@ -112,7 +116,7 @@ export const emptyState = (): GameState => ({
 });
 
 /** Startet das echte Spiel: Namen, Farben, roter Faden, Themen, Objekt, Sprache und Ansicht bleiben aus dem Test erhalten. */
-export const startGame = (state: GameState): GameState => ({ ...emptyState(), phase: 'real', names: state.names, colors: state.colors, plan: state.plan, language: state.language, appearance: state.appearance, themes: state.themes, ideas: state.ideas });
+export const startGame = (state: GameState, seed = 0): GameState => ({ ...emptyState(), seed, phase: 'real', names: state.names, colors: state.colors, plan: state.plan, language: state.language, appearance: state.appearance, themes: state.themes, ideas: state.ideas });
 
 export const gameHasStarted = (now: Date) => now >= GAME_START;
 
@@ -154,7 +158,8 @@ export function parseState(raw: string | null, now: Date): GameState {
     return state;
   }
   if (typeof data !== 'object' || data === null) return state;
-  const { phase, names, colors, plan, language, appearance, log, swaps, pins, pinFails, pinResets, done, words, ballots, side, themes, picked, ideas } = data as Record<string, unknown>;
+  const { seed, phase, names, colors, plan, language, appearance, log, swaps, pins, pinFails, pinResets, done, words, ballots, side, themes, picked, ideas } = data as Record<string, unknown>;
+  if (typeof seed === 'number' && Number.isSafeInteger(seed) && seed > 0) state.seed = seed;
   // Stände der ersten App-Version kennen keine Phase; nach dem Start sind sie echt.
   state.phase = phase === 'real' || (phase !== 'test' && gameHasStarted(now)) ? 'real' : 'test';
   const isIndex = (v: unknown, count: number): v is number =>
@@ -318,24 +323,37 @@ export type Mission = { text: string; points: number; swapped: boolean };
 export function missionFor(state: GameState, player: number, day: number, slot: Slot = 'mission'): Mission {
   const test = state.phase === 'test';
   if (state.swaps[player] === slotKey(day, slot)) {
-    return { text: test ? TEST_REPLACEMENT : REPLACEMENTS[player], points: 1, swapped: true };
+    return { text: test ? TEST_REPLACEMENT : mixed(REPLACEMENTS, state.seed, 'swap')[player], points: 1, swapped: true };
   }
+  if (test) {
+    const level = slot === 'mission' && day < DAYS.length - 1 ? (player + day) % 3 : 0;
+    return { text: TEST_MISSIONS[level], points: level === 2 ? 2 : 1, swapped: false };
+  }
+  const { seed } = state;
   const round = Number(slot.split('~')[1] ?? 1);
   const theme = missionTheme(state, player, day, slot) ?? 'mix';
   const themed = theme === 'mix' ? undefined : THEME_MISSIONS[theme];
+  /** Sechs leichte Missionen eines Themas: 0 für die ersten Tage, 1 für den letzten, 2 für weitere Runden. */
+  const easy = (id: Themed, block: number) => mixed(THEME_MISSIONS[id].easy.slice(block * PLAYER_COUNT, (block + 1) * PLAYER_COUNT), seed, `${id}/easy/${block}`);
   if (round > 1) {
     // Weitere Runden am selben Tag: zuerst je Tag sechs neue, ab der dritten Runde um je einen Platz verschoben.
     const text = themed
-      ? themed.easy[2 * PLAYER_COUNT + ((player + day + round - 2) % PLAYER_COUNT)]
-      : EXTRA_MISSIONS[(day * PLAYER_COUNT + ((player + round - 2) % PLAYER_COUNT)) % EXTRA_MISSIONS.length];
-    return { text: test ? TEST_MISSIONS[0] : text, points: 1, swapped: false };
+      ? easy(theme as Themed, 2)[(player + day + round - 2) % PLAYER_COUNT]
+      : mixed(EXTRA_MISSIONS, seed, 'extra')[(day * PLAYER_COUNT + ((player + round - 2) % PLAYER_COUNT)) % EXTRA_MISSIONS.length];
+    return { text, points: 1, swapped: false };
   }
+  // Der bunte Mix greift mit Los in alle Themen. Jede Person hat überall ihren eigenen Platz, deshalb kommt nichts doppelt vor.
+  const source: ThemeId = themed || !seed ? theme : mixed(THEMES, seed, `mix/${day}/${player}`)[0].id;
   if (day === DAYS.length - 1) {
-    return { text: test ? TEST_MISSIONS[0] : (themed?.easy[PLAYER_COUNT + player] ?? LAST_DAY_MISSIONS[player]), points: 1, swapped: false };
+    return { text: (source === 'mix' ? mixed(LAST_DAY_MISSIONS, seed, 'last') : easy(source, 1))[player], points: 1, swapped: false };
   }
-  const level = (player + day) % 3;
-  const pool = themed ? [themed.easy, themed.medium, themed.hard] : MISSIONS;
-  return { text: test ? TEST_MISSIONS[level] : pool[level][player], points: level === 2 ? 2 : 1, swapped: false };
+  // Auch wer an welchem Tag die schwere bekommt, entscheidet das Los.
+  const level = (mixed([0, 1, 2, 3, 4, 5], seed, 'levels')[player] + day) % 3;
+  const pool =
+    source === 'mix' ? mixed(MISSIONS[level], seed, `mix/${level}`)
+    : level === 0 ? easy(source, 0)
+    : mixed(THEME_MISSIONS[source][level === 1 ? 'medium' : 'hard'], seed, `${source}/${level}`);
+  return { text: pool[player], points: level === 2 ? 2 : 1, swapped: false };
 }
 
 export type CategoryScore = { id: CategoryId; name: string; points: number; capped: boolean };

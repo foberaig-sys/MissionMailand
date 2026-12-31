@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { emptyBallot, originText, playerOf, turnOf } from '../game/ballot';
 import { DAYS, kindOf, slotKey, type Slot } from '../game/content';
 import { isOpen, playerName, PLAYER_COUNT, pointsLabel, standings, type GameState, type StepResult } from '../game/game';
-import { CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, mostViolations, partSteps, slotWhen, stepPosition, stepsOf, stepWhen, stepTitle, type Part, type Step } from '../game/plan';
+import { CHALLENGES, challengeProgress, challengeSkipped, challengeTitle, mostViolations, openMissions, partSteps, slotWhen, stepPosition, stepsOf, stepWhen, stepTitle, type Part, type Step } from '../game/plan';
 import { teamName } from '../race/race';
 import { setupOf, useRace } from '../race/store';
 import { ideaOf } from '../game/themes';
@@ -54,6 +54,7 @@ export default function ChallengeScreen() {
   const planned = state.plan[day].includes(slot);
   const title = planned ? challengeTitle(state.plan, day, slot) : CHALLENGES[kind].title;
   const openRace = () => router.push({ pathname: '/race', params: { race: `${day}/${slot}` } });
+  const openMission = () => router.push({ pathname: '/mission', params: { day, slot, player } });
   const info = CHALLENGES[kind];
   const steps = stepsOf(day, slot);
   const [chosen, setChosen] = useState<string | undefined>(params.step);
@@ -199,7 +200,7 @@ export default function ChallengeScreen() {
     <>
       {finished ? (
         active.part === 'draw' ? (
-          <Button label="Mission noch einmal ansehen" kind="secondary" onPress={() => router.push({ pathname: '/mission', params: { day, slot, player: active.player } })} />
+          <Button label={`Mission von ${playerName(state, player)} ansehen`} onPress={openMission} />
         ) : (
           <Button label="Rückgängig machen" kind="secondary" onPress={() => undoStep(active.id)} />
         )
@@ -220,6 +221,7 @@ export default function ChallengeScreen() {
       {kind === 'race' && finished && <Button label="The Race öffnen" kind="secondary" onPress={openRace} />}
       {(ideas || !challengeProgress(state, day, slot).complete) && (
         <View style={styles.skips}>
+          {active.part === 'reveal' && openMissions(state).some((m) => m.day === day && m.slot === slot && m.players.includes(player)) && <TextButton label="Mission ansehen" onPress={openMission} />}
           {ideas && <TextButton label={`${kind === 'object' ? 'Objekt' : 'Siegerehrung'} ${ideaOf(kind, state.ideas[kind]) ? 'ändern' : 'aussuchen'}`} onPress={() => router.push({ pathname: '/ideas', params: { topic: kind } })} />}
           {kind === 'race' && !result && <TextButton label="Unentschieden" onPress={() => finish({ players: [] })} />}
           {!result && active.player !== undefined && <TextButton label={`Nur ${playerName(state, active.player)} überspringen`} onPress={() => finish({ skipped: true })} />}
