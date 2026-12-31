@@ -84,3 +84,12 @@ export const FACTS: Pool<{ question: string; answer: string }> = {
     { question: 'An welchem Tag ist der Internationale Tag der Freundschaft?', answer: 'Am 30. Juli' },
   ],
 };
+
+/** Wer bin ich?: bekannte Personen und Figuren, je Thema 24. */
+export const WHO: Pool<string> = {
+  food: ['Jamie Oliver', 'Gordon Ramsay', 'Tim Mälzer', 'Johann Lafer', 'Popeye', 'Das Krümelmonster', 'Ronald McDonald', 'Obelix', 'Garfield', 'Winnie Puuh', 'Willy Wonka', 'Homer Simpson', 'Käpt’n Iglo', 'Der Osterhase', 'Rotkäppchen', 'Das Sams', 'Die Raupe Nimmersatt', 'Balu der Bär', 'Scooby-Doo', 'Pac-Man', 'Bud Spencer', 'Dracula', 'Super Mario', 'Der Grinch'],
+  italy: ['Indiana Jones', 'Lara Croft', 'James Bond', 'Robin Hood', 'Pippi Langstrumpf', 'Robinson Crusoe', 'Christoph Kolumbus', 'Neil Armstrong', 'Reinhold Messner', 'Felix Baumgartner', 'Tarzan', 'Batman', 'Spider-Man', 'Sherlock Holmes', 'Marco Polo', 'Kleopatra', 'Zorro', 'Captain Jack Sparrow', 'Amelia Earhart', 'Winnetou', 'Peter Pan', 'Ötzi', 'Harry Potter', 'Julius Cäsar'],
+  party: ['Falco', 'Wolfgang Amadeus Mozart', 'DJ Ötzi', 'Helene Fischer', 'Madonna', 'Elvis Presley', 'Freddie Mercury', 'Michael Jackson', 'Lady Gaga', 'Shakira', 'Rihanna', 'Beyoncé', 'Taylor Swift', 'Elton John', 'Udo Jürgens', 'Andreas Gabalier', 'David Guetta', 'Eminem', 'Snoop Dogg', 'Britney Spears', 'Robbie Williams', 'Tina Turner', 'Bob Marley', 'Amy Winehouse'],
+  show: ['Arnold Schwarzenegger', 'Marilyn Monroe', 'Charlie Chaplin', 'Leonardo DiCaprio', 'Julia Roberts', 'Tom Cruise', 'Romy Schneider', 'Christoph Waltz', 'Darth Vader', 'Yoda', 'E.T.', 'King Kong', 'Barbie', 'Mr. Bean', 'Kaiserin Sisi', 'Heidi Klum', 'Thomas Gottschalk', 'Walt Disney', 'Godzilla', 'Forrest Gump', 'Mary Poppins', 'Gollum', 'Angelina Jolie', 'Der Joker'],
+  friends: ['Micky Maus', 'Donald Duck', 'SpongeBob', 'Biene Maja', 'Asterix', 'Pumuckl', 'Heidi', 'Hermine Granger', 'Schneewittchen', 'Aschenputtel', 'Die Eiskönigin', 'Shrek', 'Der kleine Prinz', 'Pinocchio', 'Simba', 'Nemo', 'Bibi Blocksberg', 'Benjamin Blümchen', 'Pikachu', 'Snoopy', 'Kermit der Frosch', 'Das Christkind', 'Der Weihnachtsmann', 'Die kleine Meerjungfrau'],
+};

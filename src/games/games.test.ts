@@ -22,11 +22,12 @@ test('Busfahren: Tipps, Gleichstand und Kartenspiel', () => {
 });
 
 test('Vorräte: vollständig, ohne Doppelte, keine Wiederholung vor dem Ende', () => {
-  for (const pool of [content.TERMS, content.PROMPTS]) {
+  for (const pool of [content.TERMS, content.PROMPTS, content.WHO]) {
     const all = Object.values(pool).flat();
     assert.equal(new Set(all).size, all.length);
   }
   for (const list of Object.values(content.TERMS)) assert.equal(list.length, 36);
+  for (const list of Object.values(content.WHO)) assert.equal(list.length, 24);
   for (const list of Object.values(content.FACTS)) assert.equal(list.length, 8);
   const draw = logic.deckOf(content.FACTS);
   assert.equal(new Set(Array.from({ length: 8 }, () => draw('food').item.question)).size, 8);
@@ -60,4 +61,9 @@ test('Kopfkino: Vorrat ohne Doppelte, keine Wiederholung, Punkte', () => {
   assert.deepEqual(ideaDeck(IDEAS.normal, () => 0)().twists, { mime: TWISTS.mime[0], talk: TWISTS.talk[0], draw: TWISTS.draw[0] });
   assert.deepEqual(ideaDeck(IDEAS.normal, () => 0.9)().twists, {});
   assert.deepEqual([ideaPoints(1), ideaPoints(3, 'Nur im Sitzen')], [1, 4]);
+});
+
+test('Wer bin ich?: Reihenfolge überspringt alle, die sich schon erraten haben', () => {
+  const next = (current: number, found: number[]) => logic.nextAsker([0, 2, 3, 5], current, found);
+  assert.deepEqual([next(0, []), next(5, []), next(0, [2, 3]), next(3, [3, 5]), next(2, [0, 3, 5]), next(2, [0, 2, 3, 5])], [2, 0, 5, 0, 2, 2]);
 });

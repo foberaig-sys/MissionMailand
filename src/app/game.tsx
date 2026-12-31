@@ -17,6 +17,7 @@ import { GAMES, type GameInfo } from '../games/logic';
 import { Scale } from '../games/Scale';
 import { useSounds } from '../games/sound';
 import { Enter, Fit, Label, Players, Stage, Title, type PlayProps } from '../games/ui';
+import { Who } from '../games/Who';
 import { useGame } from '../store';
 import { Button, Segments } from '../ui/components';
 import { type } from '../ui/theme';
@@ -38,6 +39,7 @@ function Game({ game }: { game: GameInfo }) {
   const [tieWins, setTieWins] = useState(false);
   const [spicy, setSpicy] = useState(false);
   const [taps, setTaps] = useState(false);
+  const [own, setOwn] = useState(false);
   const [playing, setPlaying] = useState(false);
 
   if (playing) {
@@ -57,6 +59,8 @@ function Game({ game }: { game: GameInfo }) {
         return <Bluff {...props} />;
       case 'finger':
         return <Finger {...props} taps={taps} />;
+      case 'who':
+        return <Who {...props} own={own} />;
       case 'ideas':
         return <Ideas {...props} spicy={spicy} />;
     }
@@ -94,6 +98,12 @@ function Game({ game }: { game: GameInfo }) {
             <>
               <Label detail={taps ? 'Jeder tippt einmal, der Punkt bleibt liegen.' : 'Alle halten gleichzeitig einen Finger. Mehr als fünf erkennt das iPhone nicht.'}>Wie viele seid ihr?</Label>
               <Segments options={['Bis 5', 'Bis 8']} value={taps ? 1 : 0} onChange={(i) => setTaps(i === 1)} />
+            </>
+          )}
+          {game.id === 'who' && (
+            <>
+              <Label detail={own ? 'Jeder denkt sich einen für die nächste Person aus.' : 'Die App wählt passend zum Thema.'}>Woher kommen die Namen?</Label>
+              <Segments options={['Von der App', 'Selbst ausdenken']} value={own ? 1 : 0} onChange={(i) => setOwn(i === 1)} />
             </>
           )}
           <Button label={enough ? 'Spielen' : `Mindestens ${min} Personen`} disabled={!enough} onPress={() => setPlaying(true)} />

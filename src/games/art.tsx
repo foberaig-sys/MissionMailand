@@ -115,6 +115,18 @@ const ART: Record<GameId, (color: string) => ReactNode> = {
       <Path d="M54 32c4-14 11-14 11-3s7 9 10-1 9-9 9 1 7 7 12-3" stroke={WHITE} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </>
   ),
+  // Gut getarnt: Brille, Nase und Schnurrbart.
+  who: (color) => (
+    <>
+      <Circle cx={60} cy={60} r={50} fill={WHITE} />
+      <Path d="M22 34q13-11 28-3M70 31q15-8 28 3" stroke={BLACK} strokeWidth={7} strokeLinecap="round" fill="none" />
+      <Circle cx={38} cy={54} r={15} fill={WHITE} stroke={BLACK} strokeWidth={7} />
+      <Circle cx={82} cy={54} r={15} fill={WHITE} stroke={BLACK} strokeWidth={7} />
+      <Eyes x={60} y={54} r={5} gap={22} look={[3, 0]} color={BLACK} />
+      <Path d="M53 52q7-6 14 0l4 17q1 9-11 9t-11-9z" fill={color} />
+      <Path d="M60 80c-8-6-18-4-22 3-3 5-8 5-11 3 3 11 24 13 33 2 9 11 30 9 33-2-3 2-8 2-11-3-4-7-14-9-22-3z" fill={BLACK} />
+    </>
+  ),
   // Dieselben Wellen wie auf dem Startbildschirm.
   finger: () => (
     <>

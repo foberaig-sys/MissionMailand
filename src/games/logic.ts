@@ -4,7 +4,7 @@ import type { Themed } from './content';
 
 type Random = () => number;
 
-export type GameId = 'bus' | 'imposter' | 'forehead' | 'bomb' | 'scale' | 'bluff' | 'finger' | 'ideas';
+export type GameId = 'bus' | 'imposter' | 'forehead' | 'bomb' | 'scale' | 'bluff' | 'finger' | 'who' | 'ideas';
 export type GameInfo = {
   id: GameId;
   title: string;
@@ -84,6 +84,16 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
+    id: 'who', title: 'Wer bin ich?', tagline: 'Alle wissen, wer du bist. Nur du nicht.', color: '#8C6200', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    how: [
+      'Jede Person ist jemand Berühmtes, weiß aber nicht wer. Die Namen wählt die App oder ihr denkt sie euch füreinander aus.',
+      'Bist du dran, drehst du den Bildschirm zu den anderen, ohne hinzuschauen. Sie sehen deinen Namen.',
+      'Stell Fragen, auf die man nur mit Ja oder Nein antworten kann, zum Beispiel „Lebe ich noch?“',
+      'Bei Ja fragst du weiter. Bei Nein tippen die anderen auf „Nein“ und die nächste Person ist dran.',
+      'Wer den eigenen Namen als Erster errät, gewinnt. Die anderen spielen weiter, bis nur noch eine Person übrig ist.',
+    ],
+  },
+  {
     id: 'ideas', title: 'Kopfkino', tagline: 'Vorspielen, erklären oder zeichnen.', color: '#4A5568', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
     how: [
       'Du siehst geheim drei Begriffe. Der leichte bringt 1 Punkt, der schwere 3.',
@@ -120,6 +130,12 @@ export function deckOf<T>(pool: Record<Themed, readonly T[]>, random: Random = M
     used.add(drawn.item);
     return drawn;
   };
+}
+
+/** Wer bin ich?: die nächste Person in der Reihe, die sich noch nicht erraten hat. */
+export function nextAsker(players: readonly number[], current: number, found: readonly number[]): number {
+  const at = players.indexOf(current);
+  return [...players.slice(at + 1), ...players.slice(0, at + 1)].find((p) => !found.includes(p)) ?? current;
 }
 
 // Busfahren
