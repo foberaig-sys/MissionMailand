@@ -290,6 +290,19 @@ function Game({ run }: { run: race.Run }) {
     } else go(false);
   };
 
+  const undo = () => {
+    const index = arrived - 1;
+    ask(
+      'Ankunft zurücknehmen?',
+      `Ihr seid dann wieder auf dem Weg zu: ${stops[index].name}. Die Uhr läuft weiter, als hättet ihr nicht getippt.`,
+      'Zurücknehmen',
+      () => {
+        raceActions.undoArrival(index);
+        haptic.select();
+      },
+    );
+  };
+
   const quit = () =>
     confirm('Spiel abbrechen?', 'Zeit und Weg dieses Laufs werden gelöscht. Die Teams bleiben.', 'Abbrechen und löschen', raceActions.clearRun);
 
@@ -363,6 +376,7 @@ function Game({ run }: { run: race.Run }) {
                   }}
                 />
               )}
+              <TextButton label="Doch noch nicht da" onPress={undo} />
             </View>
           </View>
         )}
@@ -377,7 +391,7 @@ function Game({ run }: { run: race.Run }) {
           <Text style={[type.footnote, { color: theme.secondary, textAlign: 'center' }]}>Lasst die App so lange offen.</Text>
         </View>
       ) : stage.kind === 'result' ? (
-        <Result run={run} name={name} video={video} />
+        <Result run={run} name={name} video={video} onUndo={undo} />
       ) : (
         <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
           <View style={styles.clock}>
@@ -414,7 +428,8 @@ function Game({ run }: { run: race.Run }) {
           {vague && <Footnote>Der Standort ist sehr ungenau. In der U-Bahn ist das normal. Sonst prüft in den Einstellungen „Genauer Standort“.</Footnote>}
           {trackingFailed && <Footnote alert>Der Weg wird nicht aufgezeichnet, weil der Standort fehlt. Das Spiel läuft normal weiter.</Footnote>}
           {saveFailed && <Footnote alert>Speichern fehlgeschlagen. Beendet die App nicht und prüft den freien Speicher.</Footnote>}
-          <View style={{ alignItems: 'center' }}>
+          <View style={styles.links}>
+            {stage.kind === 'travel' && arrived > 0 && <TextButton label="Ankunft zurücknehmen" onPress={undo} />}
             <TextButton label="Spiel abbrechen" onPress={quit} />
           </View>
         </View>
@@ -500,7 +515,7 @@ function useVideo(run: race.Run, setup: race.RaceSetup, track: race.TrackPoint[]
   return { progress, error, ready, create, share, onMessage };
 }
 
-function Result({ run, name, video }: { run: race.Run; name: (p: number) => string; video: Video }) {
+function Result({ run, name, video, onUndo }: { run: race.Run; name: (p: number) => string; video: Video; onUndo: () => void }) {
   const setup = setupOf(useRace(), raceIdOf(run));
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -520,7 +535,7 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
       </Text>
       <Text style={[type.footnote, { color: theme.secondary, textAlign: 'center', marginBottom: 8 }]}>Ohne Aufnahmepausen{offsetNote(run)}</Text>
       <Text style={[type.headline, { color: theme.text, textAlign: 'center' }]}>
-        Vergleicht eure Zeiten. Jede Person im schnelleren Team bekommt +1 Punkt.
+        Vergleicht eure Zeiten. Jede Person im schnelleren Team bekommt +1 Punkt. Danach stimmt ihr am Handy mit dem Punktestand über die beste Stadtführung ab.
       </Text>
       <View style={{ gap: 10, marginTop: 18 }}>
         {video.ready ? (
@@ -553,6 +568,8 @@ function Result({ run, name, video }: { run: race.Run; name: (p: number) => stri
         ))}
       </Card>
       <View style={{ alignItems: 'center', marginTop: 10 }}>
+        {/* Mit fertigem Video steht das Ergebnis fest. */}
+        {!video.ready && <TextButton label="Doch noch nicht da" onPress={onUndo} />}
         <TextButton
           label="Spieldaten löschen"
           onPress={() =>
@@ -590,6 +607,7 @@ function TourIdea({ seed }: { seed: number }) {
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 24 },
   tour: { alignSelf: 'stretch', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' },
   big: { minHeight: 60, borderRadius: 30 },
   startLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },

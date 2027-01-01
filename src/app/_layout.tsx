@@ -45,6 +45,7 @@ function Root() {
         <Stack.Screen name="mission" options={{ presentation: 'modal' }} />
         <Stack.Screen name="plan" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="word" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="tour" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry" options={{ presentation: 'modal' }} />
         <Stack.Screen name="quest" options={{ presentation: 'modal' }} />
         <Stack.Screen name="game" options={{ presentation: 'fullScreenModal', gestureEnabled: false, statusBarStyle: 'light' }} />

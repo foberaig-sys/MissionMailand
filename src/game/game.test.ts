@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { alike, contrast, inkOn, isHex, toHex, toHsv } from './color';
 import { COLORS, DAYS, EVENTS, EXTRA_MISSIONS, LAST_DAY_MISSIONS, MISSIONS, REPLACEMENTS, TEST_MISSIONS, TEST_REPLACEMENT, DEFAULT_PLAN } from './content';
-import { castVote, playerOf, submitWord } from './ballot';
+import { bestTour, castVote, playerOf, submitWord } from './ballot';
 import { questsFor, SIDEQUESTS } from './sidequests';
 import * as themes from './themes';
 import * as game from './game';
@@ -210,7 +210,7 @@ test('Zeitplan: zehn Challenges, über die Reise durchnummeriert', () => {
   const flow = (day: number) => [...new Set(plan.daySteps(DEFAULT_PLAN, day).map((s) => `${s.kind} ${s.part}`))];
   assert.deepEqual(DAYS.map((_, day) => flow(day)), [
     ['mission draw', 'mission reveal', 'object all'],
-    ['mission draw', 'word start', 'race all', 'mission reveal', 'word end'],
+    ['mission draw', 'word start', 'race all', 'race tour', 'mission reveal', 'word end'],
     ['mission draw', 'mission reveal', 'object all'],
     ['mission draw', 'word start', 'mission reveal', 'word end', 'final all'],
   ]);
@@ -336,9 +336,9 @@ test('Roter Faden: beliebig oft hinzufügen, verschieben, entfernen', () => {
 
 test('Reihenfolge im Faden bestimmt den Ablauf, Runden derselben Art folgen aufeinander', () => {
   const flow = (...slots: plan.Slot[]) => [...new Set(plan.daySteps([slots], 0).map((s) => `${s.slot} ${s.part}`))];
-  assert.deepEqual(flow('mission', 'object', 'race'), ['mission draw', 'object all', 'race all', 'mission reveal']);
-  assert.deepEqual(flow('mission', 'race', 'mission~2', 'object'), ['mission draw', 'race all', 'mission reveal', 'mission~2 draw', 'mission~2 reveal', 'object all']);
-  assert.deepEqual(flow('race', 'word', 'race~2', 'word~2'), ['race all', 'word start', 'race~2 all', 'word end', 'word~2 start', 'word~2 end']);
+  assert.deepEqual(flow('mission', 'object', 'race'), ['mission draw', 'object all', 'race all', 'race tour', 'mission reveal']);
+  assert.deepEqual(flow('mission', 'race', 'mission~2', 'object'), ['mission draw', 'race all', 'race tour', 'mission reveal', 'mission~2 draw', 'mission~2 reveal', 'object all']);
+  assert.deepEqual(flow('race', 'word', 'race~2', 'word~2'), ['race all', 'race tour', 'word start', 'race~2 all', 'race~2 tour', 'word end', 'word~2 start', 'word~2 end']);
   const state = { ...real(), plan: [['race', 'mission', 'mission~2'], [], [], []] } as game.GameState;
   const [first] = plan.partSteps(0, 'mission', 'draw');
   const [second] = plan.partSteps(0, 'mission~2', 'draw');
@@ -516,4 +516,22 @@ test('Gezogene Missionen lassen sich wieder öffnen, bis sie aufgelöst sind', (
   assert.deepEqual(plan.openMissions(state), [{ day: 0, slot: 'mission', players: [1, 4] }]);
   state = plan.completeStep(state, plan.partSteps(0, 'mission', 'reveal')[1], { outcome: 'done' });
   assert.deepEqual(plan.openMissions(state)[0].players, [4]);
+});
+
+test('Beste Stadtführung: Abstimmung nach dem Rennen bringt 1 Punkt, Gleichstand entscheidet das Los', () => {
+  assert.deepEqual(bestTour([1, 2, 1, 1, 2, 0], 0.9), { winner: 1, count: 3, lot: false });
+  assert.deepEqual([0, 0.49, 0.5, 1].map((x) => bestTour([5, 2, 5, 2, 0, 1], x).winner), [2, 2, 5, 5]);
+  assert.equal(bestTour([1, 0], 0).lot, true);
+  const [race, tour] = plan.stepsOf(1, 'race');
+  let state = complete(complete(real(), race, { players: [0, 1, 2] }), tour, { players: [1] });
+  assert.deepEqual([0, 1, 3].map((p) => game.totalScore(state.log, p)), [1, 2, 0]);
+  assert.equal(plan.challengeProgress(state, 1, 'race').complete, true);
+  state = plan.undoStep(state, tour.id);
+  assert.equal(game.totalScore(state.log, 1), 1);
+  // Nur die Abstimmung ausgelassen: Das Rennen gilt weiter als gespielt.
+  state = plan.skipChallenge(state, 1, 'race');
+  assert.deepEqual([plan.challengeProgress(state, 1, 'race').complete, plan.challengeSkipped(state, 1, 'race')], [true, false]);
+  const load = (done: object) => game.parseState(JSON.stringify({ ...real(), done }), during);
+  assert.equal(plan.challengeSkipped(load({ '1/race/all': { skipped: true } }), 1, 'race'), true);
+  assert.equal(load({ '1/race/all': { players: [1, 2, 3] } }).done['1/race/tour'], undefined, 'gespielte Rennen dürfen noch abstimmen');
 });

@@ -107,6 +107,8 @@ Apple den ersten Build, das kann Tage dauern.
    - Steht The Race mehrmals im roten Faden, hat jedes Rennen eigene Einstellungen. Auf dem Handy liegt immer nur ein Lauf; vor dem nächsten das Video sichern.
 3. **Zweites iPhone:** App genauso installieren. „Einstellungen teilen“, den Text ans andere Handy schicken und dort einfügen.
 4. **Ausprobieren:** „Mit simuliertem Weg testen“ spielt ein ganzes Rennen mit erfundenen Orten in etwa 2 Minuten, samt U-Bahn-Lücke und Video.
+5. **Vertippt?** „Doch noch nicht da“ oder „Ankunft zurücknehmen“ löscht die letzte Ankunft. Die Uhr läuft weiter, als hätte niemand getippt.
+6. **Beste Stadtführung:** Nach dem Rennen stimmen alle am gemeinsamen Handy geheim ab. Die beste bringt 1 Punkt, bei Gleichstand entscheidet das Los.
 
 Der Weg wird auch bei gesperrtem iPhone aufgezeichnet; es genügt „Beim Verwenden der App“. Wer die App im
 App-Umschalter wegwischt, stoppt die Aufzeichnung bis zum nächsten Öffnen. Die Uhr stimmt trotzdem.

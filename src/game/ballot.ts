@@ -89,3 +89,13 @@ export function originText({ by, count, lot }: WordOrigin): string {
   const votes = `${count} ${count === 1 ? 'Stimme' : 'Stimmen'}`;
   return lot ? `Gleichstand mit je ${votes}. Das Los hat entschieden.` : `Gewählt mit ${votes}.`;
 }
+
+export type TourResult = { winner: number; count: number; /** Gleichstand, das Los hat entschieden. */ lot: boolean };
+/** Beste Stadtführung: Wer die meisten Stimmen hat, gewinnt. `random` (0 bis 1) entscheidet bei Gleichstand. */
+export function bestTour(votes: readonly number[], random: number): TourResult {
+  const counts = new Map<number, number>();
+  votes.forEach((p) => counts.set(p, (counts.get(p) ?? 0) + 1));
+  const count = Math.max(...counts.values());
+  const best = [...counts.keys()].filter((p) => counts.get(p) === count).sort((a, b) => a - b);
+  return { winner: best[Math.min(best.length - 1, Math.floor(random * best.length))], count, lot: best.length > 1 };
+}

@@ -245,6 +245,11 @@ export function parseState(raw: string | null, now: Date): GameState {
       };
     }
   }
+  // Rennen, die vor der Einführung der Abstimmung übersprungen wurden, bleiben ganz übersprungen.
+  for (const [step, { skipped }] of Object.entries(state.done)) {
+    const tour = step.replace(/\/all$/, '/tour');
+    if (skipped && /^\d\/race(~\d+)?\/all$/.test(step) && !state.done[tour]) state.done[tour] = { skipped };
+  }
   return state;
 }
 

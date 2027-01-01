@@ -28,6 +28,7 @@ function resultText(state: GameState, step: Step, result: StepResult): string {
       if (step.part === 'draw') return 'Gezogen';
       return result.outcome === 'done' ? 'Geschafft' : result.outcome === 'exposed' ? `Enttarnt von ${names[0] ?? '?'}` : 'Nicht geschafft';
     case 'race':
+      if (step.part === 'tour') return `Beste Stadtführung: ${names[0] ?? 'niemand'}`;
       return names.length ? `Schneller: ${names.join(', ')}` : 'Unentschieden';
     case 'word':
       if (step.part === 'start') {
@@ -57,6 +58,7 @@ export default function ChallengeScreen() {
   const openMission = () => router.push({ pathname: '/mission', params: { day, slot, player } });
   const info = CHALLENGES[kind];
   const steps = stepsOf(day, slot);
+  const [tour] = partSteps(day, slot, 'tour');
   const [chosen, setChosen] = useState<string | undefined>(params.step);
 
   const active = steps.find((s) => s.id === chosen) ?? steps.find((s) => !state.done[s.id]) ?? steps[0];
@@ -68,7 +70,7 @@ export default function ChallengeScreen() {
   // Ist beim Tabuwort die nächste Person dran, springt die Ansicht zu ihr.
   const moment = `${active.id}/${turn.round}/${turn.player}`;
   const [browsed, setBrowsed] = useState<{ moment: string; player: number }>();
-  const player = active.player ?? (browsed?.moment === moment ? browsed.player : ((finished ? undefined : playerOf(state, active)) ?? 0));
+  const player = active.player ?? (browsed?.moment === moment ? browsed.player : ((finished ? (active.part === 'tour' ? result.players?.[0] : undefined) : playerOf(state, active)) ?? 0));
   const show = (p: number) => (personal ? setChosen(partSteps(day, slot, active.part)[p].id) : setBrowsed({ moment, player: p }));
   // Am Abend sind die mit den meisten gezählten Verstößen schon ausgewählt.
   const [marked, setMarked] = useState<{ step: string; players: number[] }>();
@@ -96,12 +98,16 @@ export default function ChallengeScreen() {
     haptic.success();
     const next = partSteps(day, slot, active.part).find((s) => s.id !== active.id && !state.done[s.id]);
     if (next) setChosen(next.id);
+    // Nach dem Rennen geht es gleich mit der Abstimmung weiter.
+    else if (kind === 'race' && active.part === 'all' && !state.done[tour.id]) setChosen(tour.id);
     else dismiss();
   };
 
+  // Das Rennen ist gespielt, offen ist nur noch die Abstimmung.
+  const onlyVote = kind === 'race' && state.done[steps[0].id] !== undefined;
   const skipAll = () =>
     confirm(
-      `${title} überspringen?`,
+      `${onlyVote ? 'Abstimmung' : title} überspringen?`,
       'Seid ihr euch alle einig? Für alles, was noch offen ist, gibt es keine Punkte. Ihr könnt es später zurücknehmen.',
       'Gemeinsam überspringen',
       () => {
@@ -118,10 +124,11 @@ export default function ChallengeScreen() {
     if (finished) {
       const place = result.players?.indexOf(p) ?? -1;
       if (place < 0) return '';
-      return kind === 'race' ? 'Schneller' : kind === 'final' ? ['Sieg', 'Nimmt das Objekt mit'][place] : 'Minuspunkte';
+      return kind === 'race' ? (active.part === 'tour' ? 'Beste Stadtführung, +1 Punkt' : 'Schneller') : kind === 'final' ? ['Sieg', 'Nimmt das Objekt mit'][place] : 'Minuspunkte';
     }
     switch (kind) {
       case 'race': {
+        if (active.part === 'tour') return '';
         const team = setup.teams.findIndex((t) => t.players.includes(p));
         return team < 0 ? 'Noch in keinem Team' : teamName(setup, team);
       }
@@ -218,14 +225,15 @@ export default function ChallengeScreen() {
           onDraw={() => (drawing.current = true)}
         />
       )}
-      {kind === 'race' && finished && <Button label="The Race öffnen" kind="secondary" onPress={openRace} />}
-      {(ideas || !challengeProgress(state, day, slot).complete) && (
+      {kind === 'race' && active.part === 'all' && finished && <Button label="The Race öffnen" kind="secondary" onPress={openRace} />}
+      {(ideas || kind === 'race' || !challengeProgress(state, day, slot).complete) && (
         <View style={styles.skips}>
           {active.part === 'reveal' && openMissions(state).some((m) => m.day === day && m.slot === slot && m.players.includes(player)) && <TextButton label="Mission ansehen" onPress={openMission} />}
           {ideas && <TextButton label={`${kind === 'object' ? 'Objekt' : 'Siegerehrung'} ${ideaOf(kind, state.ideas[kind]) ? 'ändern' : 'aussuchen'}`} onPress={() => router.push({ pathname: '/ideas', params: { topic: kind } })} />}
-          {kind === 'race' && !result && <TextButton label="Unentschieden" onPress={() => finish({ players: [] })} />}
+          {kind === 'race' && <TextButton label={active.part === 'tour' ? 'Zum Rennen' : 'Zur Abstimmung'} onPress={() => setChosen(active.part === 'tour' ? steps[0].id : tour.id)} />}
+          {kind === 'race' && active.part === 'all' && !result && <TextButton label="Unentschieden" onPress={() => finish({ players: [] })} />}
           {!result && active.player !== undefined && <TextButton label={`Nur ${playerName(state, active.player)} überspringen`} onPress={() => finish({ skipped: true })} />}
-          {!challengeProgress(state, day, slot).complete && <TextButton label="Alle überspringen" onPress={skipAll} />}
+          {!challengeProgress(state, day, slot).complete && <TextButton label={onlyVote ? 'Abstimmung überspringen' : 'Alle überspringen'} onPress={skipAll} />}
         </View>
       )}
     </>
@@ -421,6 +429,14 @@ function Action({ step, player, guilty, onGuilty, picked, onPick, onDone, onDraw
       );
 
     case 'race':
+      if (step.part === 'tour') {
+        return (
+          <>
+            {hint('Jeder wählt heimlich die beste falsche Stadtführung. Sie bringt 1 Punkt.')}
+            <Button label="Abstimmung starten" onPress={() => router.push({ pathname: '/tour', params: { day: step.day, slot: step.slot } })} />
+          </>
+        );
+      }
       return (
         <>
           <Button label="The Race öffnen" onPress={() => router.push({ pathname: '/race', params: { race: id } })} />

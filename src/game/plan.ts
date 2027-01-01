@@ -15,13 +15,14 @@ import {
 } from './game';
 
 /** Abschnitt einer Challenge. Missionen und Wort laufen zwischen Beginn und Auflösung im Hintergrund. */
-export type Part = 'draw' | 'reveal' | 'start' | 'end' | 'all';
+export type Part = 'draw' | 'reveal' | 'start' | 'end' | 'all' | 'tour';
 
 const PARTS: Record<Kind, readonly Part[]> = {
   mission: ['draw', 'reveal'],
   word: ['start', 'end'],
   object: ['all'],
-  race: ['all'],
+  /** Zuerst das Rennen, danach die Abstimmung über die beste Stadtführung. */
+  race: ['all', 'tour'],
   final: ['all'],
 };
 
@@ -82,7 +83,7 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
   },
   race: {
     title: 'The Race',
-    points: '+1',
+    points: 'bis +2',
     symbol: 'flag.checkered',
     how: [
       'Bildet zwei Teams zu je 3 Personen. Jedes Team nimmt ein eigenes Handy mit dieser App.',
@@ -90,7 +91,9 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
       'Fahrt mit der U-Bahn oder geht zu euren Stationen, normalerweise 3 Sehenswürdigkeiten. Die App verrät immer erst das nächste Ziel.',
       'Tippt dort auf „Angekommen“. Die ausgeloste Person nimmt eine falsche Stadtführung auf: mindestens 1 Minute, mit der normalen Kamera.',
       'Nach der Pause, normalerweise 1:30 Minuten, läuft die Uhr weiter. Nach der letzten Station geht es zum gemeinsamen Zielort. Dort steht die Endzeit fest.',
+      'Versehentlich auf „Angekommen“ getippt? Mit „Doch noch nicht da“ nehmt ihr es zurück, und die Uhr läuft weiter.',
       'Vergleicht eure Zeiten. Jede Person im schnelleren Team bekommt 1 Punkt.',
+      'Schaut euch alle Stadtführungen an und stimmt geheim ab. Die beste bringt 1 Punkt.',
     ],
   },
   word: {
@@ -121,7 +124,7 @@ export const CHALLENGES: Record<Kind, ChallengeInfo> = {
 const WHEN: Record<Kind, Partial<Record<Part, string>>> = {
   mission: { draw: 'Am Morgen', reveal: 'Beim Abendessen' },
   object: { all: 'Beim Abendessen' },
-  race: { all: 'Tagsüber' },
+  race: { all: 'Tagsüber', tour: 'Nach dem Rennen' },
   word: { start: 'Am Morgen', end: 'Am Abend' },
   final: { all: 'Zum Abschluss' },
 };
@@ -159,7 +162,7 @@ export function daySteps(plan: Plan, day: number): Step[] {
       running.push(slot);
     } else {
       if (!slots.slice(i).some((s) => kindOf(s) === 'race')) end(running);
-      steps.push(...partSteps(day, slot, 'all'));
+      steps.push(...stepsOf(day, slot));
     }
   });
   end(running);
@@ -174,9 +177,9 @@ const progress = (state: GameState, steps: Step[]): Progress => {
 };
 export const challengeProgress = (state: GameState, day: number, slot: Slot) => progress(state, stepsOf(day, slot));
 
-/** Gemeinsam übersprungen: Der letzte Abschnitt wurde von niemandem gespielt. */
+/** Gemeinsam übersprungen: Der letzte Abschnitt wurde von niemandem gespielt, bei einem Rennen auch das Rennen selbst nicht. */
 export const challengeSkipped = (state: GameState, day: number, slot: Slot) =>
-  challengeProgress(state, day, slot).complete && partSteps(day, slot, PARTS[kindOf(slot)].at(-1)!).every((s) => state.done[s.id].skipped);
+  challengeProgress(state, day, slot).complete && (CHALLENGES[kindOf(slot)].background ? partSteps(day, slot, PARTS[kindOf(slot)].at(-1)!) : stepsOf(day, slot)).every((s) => state.done[s.id].skipped);
 
 export type Guide = { status: 'step'; step: Step } | { status: 'wait'; day: number } | { status: 'end' };
 
@@ -219,7 +222,7 @@ export function stepTitle(state: GameState, step: Step): string {
     case 'object':
       return 'Wer hat das verfluchte Objekt?';
     case 'race':
-      return 'Zwei Teams, ein Ziel';
+      return step.part === 'tour' ? 'Wählt die beste Stadtführung' : 'Zwei Teams, ein Ziel';
     case 'word':
       return step.part === 'start' ? 'Lost das Tabuwort aus' : 'Wer hatte die meisten Verstöße?';
     case 'final':
@@ -237,7 +240,7 @@ export function stepWhen(plan: Plan, { day, slot, kind, part }: Step): string {
 
 /** Wann eine Challenge an ihrer Stelle im Tag läuft. */
 export const slotWhen = (plan: Plan, day: number, slot: Slot) =>
-  PARTS[kindOf(slot)].map((part) => stepWhen(plan, partSteps(day, slot, part)[0])).join(' · ');
+  PARTS[kindOf(slot)].filter((part) => part !== 'tour').map((part) => stepWhen(plan, partSteps(day, slot, part)[0])).join(' · ');
 
 /** „Challenge 3 von 10 · Person 2 von 6“ */
 export function stepPosition(plan: Plan, step: Step): string {
@@ -247,7 +250,7 @@ export function stepPosition(plan: Plan, step: Step): string {
 
 /**
  * Punkte, die ein Ergebnis bringt. `players` ist je nach Schritt:
- * wer enttarnt hat (reveal), das schnellere Team (race), wer verliert (object, word), Sieger und Letzter (final).
+ * wer enttarnt hat (reveal), das schnellere Team oder die beste Stadtführung (race), wer verliert (object, word), Sieger und Letzter (final).
  */
 export function stepEvents(state: GameState, step: Step, result: StepResult): { player: number; event: string }[] {
   const players = result.players ?? [];
@@ -261,7 +264,7 @@ export function stepEvents(state: GameState, step: Step, result: StepResult): { 
       }
       return result.outcome === 'exposed' ? players.map((player) => ({ player, event: 'expose-right' })) : [];
     case 'race':
-      return players.map((player) => ({ player, event: 'race-win' }));
+      return players.map((player) => ({ player, event: step.part === 'tour' ? 'race-tour' : 'race-win' }));
     case 'object':
       return players.map((player) => ({ player, event: 'object-dinner' }));
     case 'word':
