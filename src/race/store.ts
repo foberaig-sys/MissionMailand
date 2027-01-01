@@ -172,6 +172,13 @@ export const raceActions = {
   arrive(index: number, distance: number | null, forced: boolean) {
     if (state.run) setRun(race.arrive(state.run, index, Date.now(), distance, forced));
   },
+  undoArrival(index: number) {
+    if (!state.run) return;
+    const ended = race.finished(state.run);
+    setRun(race.undoArrival(state.run, index));
+    // Am Zielort hat die Aufzeichnung schon aufgehört.
+    if (ended) void resume();
+  },
   finishRecording(index: number) {
     if (state.run) setRun(race.finishRecording(state.run, index, Date.now()));
   },

@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AudioPlayer } from 'expo-audio';
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { halt, replay } from './replay';
+
 // Selbst erzeugt mit scripts/make-sounds.js.
 const FILES = {
   tick: require('../../assets/sounds/tick.wav'),
@@ -41,11 +43,12 @@ export const sound = {
     safely(() => {
       const player = players[id];
       if (!on || !player) return;
-      player.loop = loop;
-      void player.seekTo(0).catch(() => undefined);
-      player.play();
+      void replay(player, loop).catch(() => undefined);
     }),
-  stop: (id: SoundId) => safely(() => players[id]?.pause()),
+  stop: (id: SoundId) => safely(() => {
+      const player = players[id];
+      if (player) halt(player);
+    }),
   toggle: () => {
     on = !on;
     if (!on) (Object.keys(players) as SoundId[]).forEach(sound.stop);
@@ -71,12 +74,16 @@ export function useSounds() {
       const audio = require('expo-audio') as typeof import('expo-audio');
       // Auch im Stummmodus hörbar, dafür gibt es im Spiel eine Taste zum Ausschalten. Laufende Musik spielt weiter.
       void audio.setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => undefined);
-      players = Object.fromEntries(Object.entries(FILES).map(([id, file]) => [id, audio.createAudioPlayer(file)]));
+      // Der Ton bleibt zwischen zwei Geräuschen bereit, sonst fehlt dem nächsten der Anfang.
+      players = Object.fromEntries(Object.entries(FILES).map(([id, file]) => [id, audio.createAudioPlayer(file, { keepAudioSessionActive: true })]));
     });
     return () => {
       const old = Object.values(players);
       players = {};
-      old.forEach((player) => safely(() => player.remove()));
+      old.forEach((player) => safely(() => {
+        halt(player);
+        player.remove();
+      }));
     };
   }, []);
 }

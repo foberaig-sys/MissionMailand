@@ -7,6 +7,7 @@ import * as game from './game/game';
 import type { Appearance, GameState, Language, StepResult } from './game/game';
 import { parseThemes, type IdeaTopic, type ThemeId, type ThemeSetting } from './game/themes';
 import { completeStep, countViolation, resumeChallenge, setPlan, skipChallenge, undoStep, type Plan, type Slot, type Step } from './game/plan';
+import { newSeed } from './game/seed';
 
 const KEY = 'mission-mailand-1';
 
@@ -15,7 +16,7 @@ type Store = {
   /** Speichern ist fehlgeschlagen: Stand nur im Arbeitsspeicher. */
   saveFailed: boolean;
   setName: (player: number, name: string) => void;
-  /** Wählt eine Farbe, die noch niemand hat. */
+  /** Wählt eine Farbe, die noch niemand hat: eine feste oder eine eigene als „#RRGGBB“. */
   setColor: (player: number, id: string) => void;
   /** Übernimmt alle Farben vom anderen Handy. */
   setColors: (colors: string[]) => void;
@@ -86,8 +87,9 @@ export function GameProvider({ children }: PropsWithChildren) {
   const testing = state?.phase === 'test';
   useEffect(() => {
     if (!testing) return;
+    const seed = newSeed();
     const check = () => {
-      if (game.gameHasStarted(new Date())) setState((s) => (s?.phase === 'test' ? game.startGame(s) : s));
+      if (game.gameHasStarted(new Date())) setState((s) => (s?.phase === 'test' ? game.startGame(s, seed) : s));
     };
     check();
     const timer = setInterval(check, 5_000);
@@ -149,7 +151,11 @@ export function GameProvider({ children }: PropsWithChildren) {
         const now = Date.now();
         update((s) => game.forgetPin(s, player, now));
       },
-      reset: () => update((s) => ({ ...s, log: [], swaps: {}, done: {}, words: {}, ballots: {}, side: [], picked: {} })),
+      // Ein neues Los, damit das nächste Spiel andere Missionen bringt.
+      reset: () => {
+        const seed = newSeed();
+        update((s) => ({ ...s, seed, log: [], swaps: {}, done: {}, words: {}, ballots: {}, side: [], picked: {} }));
+      },
     };
   }, [state, saveFailed]);
 

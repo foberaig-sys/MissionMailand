@@ -8,7 +8,7 @@ type QuestTopic = Extract<Topic, 'who' | 'wisdom'>;
 /** `id` wird gespeichert: bestehende Werte nicht umbenennen. */
 export type Quest = { id: string; text: string; it: string; en: string };
 
-export const SIDEQUESTS: readonly { id: QuestTopic; title: string; symbol: SFSymbol; how: string; /** Das Thema „Gemischt“. */ quests: readonly Quest[] }[] = [
+export const SIDEQUESTS: readonly { id: QuestTopic; title: string; symbol: SFSymbol; how: string; /** Das Thema „Bunter Mix“. */ quests: readonly Quest[] }[] = [
   {
     id: 'who',
     title: 'Wer von uns …?',
@@ -24,7 +24,7 @@ export const SIDEQUESTS: readonly { id: QuestTopic; title: string; symbol: SFSym
       { id: 'who-boss', text: 'Wer von uns ist der Chef der Gruppe?', it: 'Chi di noi è il capo del gruppo?', en: 'Which one of us is the boss of the group?' },
       { id: 'who-secret', text: 'Wer von uns kann kein Geheimnis für sich behalten?', it: 'Chi di noi non sa mantenere un segreto?', en: 'Which one of us can’t keep a secret?' },
       { id: 'who-dance', text: 'Wer von uns tanzt am besten?', it: 'Chi di noi balla meglio?', en: 'Which one of us is the best dancer?' },
-      { id: 'who-italian', text: 'Wer von uns geht als Italiener durch?', it: 'Chi di noi potrebbe sembrare italiano?', en: 'Which one of us could pass for an Italian?' },
+      { id: 'who-spy', text: 'Wer von uns wäre ein guter Spion?', it: 'Chi di noi sarebbe una brava spia?', en: 'Which one of us would make a good spy?' },
     ],
   },
   {
@@ -38,9 +38,9 @@ export const SIDEQUESTS: readonly { id: QuestTopic; title: string; symbol: SFSym
       { id: 'wisdom-young', text: 'Was hätten Sie gern mit 20 schon gewusst?', it: 'Che cosa avrebbe voluto sapere a vent’anni?', en: 'What do you wish you had known at 20?' },
       { id: 'wisdom-friends', text: 'Woran erkennt man echte Freunde?', it: 'Come si riconoscono i veri amici?', en: 'How do you recognise true friends?' },
       { id: 'wisdom-pasta', text: 'Was darf man bei Pasta niemals tun?', it: 'Che cosa non si deve mai fare con la pasta?', en: 'What should you never do with pasta?' },
-      { id: 'wisdom-year', text: 'Was wünschen Sie uns für das neue Jahr?', it: 'Che cosa ci augura per l’anno nuovo?', en: 'What do you wish us for the new year?' },
+      { id: 'wisdom-wish', text: 'Was wünschen Sie uns für die Zukunft?', it: 'Che cosa ci augura per il futuro?', en: 'What do you wish us for the future?' },
       { id: 'wisdom-happy', text: 'Was macht Sie glücklich?', it: 'Che cosa la rende felice?', en: 'What makes you happy?' },
-      { id: 'wisdom-milan', text: 'Was macht einen echten Mailänder aus?', it: 'Che cosa rende un milanese un vero milanese?', en: 'What makes a true Milanese?' },
+      { id: 'wisdom-dare', text: 'Was sollte man im Leben einmal wagen?', it: 'Che cosa bisogna osare almeno una volta nella vita?', en: 'What should you dare to do once in your life?' },
     ],
   },
 ];
@@ -57,19 +57,19 @@ const THEMED: Record<QuestTopic, Record<Exclude<ThemeId, 'mix'>, readonly (reado
       ['Wer von uns könnte ein Restaurant führen?', 'Chi di noi potrebbe gestire un ristorante?', 'Which one of us could run a restaurant?'],
     ],
     italy: [
-      ['Wer von uns ist am besten angezogen?', 'Chi di noi è vestito meglio?', 'Which one of us is the best dressed?'],
-      ['Wer von uns könnte in Mailand als Model arbeiten?', 'Chi di noi potrebbe fare il modello a Milano?', 'Which one of us could work as a model in Milan?'],
-      ['Wer von uns spielt am besten Fußball?', 'Chi di noi gioca meglio a calcio?', 'Which one of us is the best at football?'],
-      ['Wer von uns redet am meisten mit den Händen?', 'Chi di noi parla di più con le mani?', 'Which one of us talks with their hands the most?'],
-      ['Wer von uns sollte in Mailand auf keinen Fall Auto fahren?', 'Chi di noi non dovrebbe assolutamente guidare a Milano?', 'Which one of us should definitely not drive in Milan?'],
-      ['Wer von uns sieht am meisten nach Tourist aus?', 'Chi di noi sembra più turista?', 'Which one of us looks the most like a tourist?'],
+      ['Wer von uns ist am mutigsten?', 'Chi di noi è il più coraggioso?', 'Which one of us is the bravest?'],
+      ['Wer von uns würde aus einem Flugzeug springen?', 'Chi di noi si lancerebbe da un aereo?', 'Which one of us would jump out of a plane?'],
+      ['Wer von uns läuft bei Gefahr als Erster davon?', 'Chi di noi scappa per primo davanti al pericolo?', 'Which one of us is the first to run from danger?'],
+      ['Wer von uns führt ein Doppelleben?', 'Chi di noi ha una doppia vita?', 'Which one of us leads a double life?'],
+      ['Wer von uns würde einen Schatz finden und nichts sagen?', 'Chi di noi troverebbe un tesoro senza dirlo agli altri?', 'Which one of us would find a treasure and not tell the others?'],
+      ['Wer von uns landet am ehesten im Gefängnis?', 'Chi di noi rischia di più di finire in prigione?', 'Which one of us is most likely to end up in jail?'],
     ],
     party: [
-      ['Wer von uns schläft zu Silvester vor Mitternacht ein?', 'Chi di noi si addormenta prima di mezzanotte a Capodanno?', 'Which one of us falls asleep before midnight on New Year’s Eve?'],
+      ['Wer von uns schläft auf jeder Party als Erster ein?', 'Chi di noi si addormenta sempre per primo alle feste?', 'Which one of us is always the first to fall asleep at parties?'],
       ['Wer von uns ist als Erster auf der Tanzfläche?', 'Chi di noi è il primo a scendere in pista?', 'Which one of us is first on the dance floor?'],
       ['Wer von uns geht als Letzter nach Hause?', 'Chi di noi torna a casa per ultimo?', 'Which one of us goes home last?'],
-      ['Wer von uns hält seine guten Vorsätze ein?', 'Chi di noi mantiene i buoni propositi?', 'Which one of us keeps their New Year’s resolutions?'],
-      ['Wer von uns hat nächstes Jahr am meisten Glück?', 'Chi di noi sarà più fortunato l’anno prossimo?', 'Which one of us will be the luckiest next year?'],
+      ['Wer von uns tanzt auf den Tischen?', 'Chi di noi balla sui tavoli?', 'Which one of us dances on the tables?'],
+      ['Wer von uns hat beim Spielen am meisten Glück?', 'Chi di noi è più fortunato al gioco?', 'Which one of us is the luckiest at games?'],
       ['Wer von uns gibt die besten Partys?', 'Chi di noi organizza le feste migliori?', 'Which one of us throws the best parties?'],
     ],
     show: [
@@ -91,25 +91,25 @@ const THEMED: Record<QuestTopic, Record<Exclude<ThemeId, 'mix'>, readonly (reado
   },
   wisdom: {
     food: [
-      ['Was muss man in Mailand unbedingt gegessen haben?', 'Che cosa bisogna assolutamente mangiare a Milano?', 'What do you absolutely have to eat in Milan?'],
+      ['Was muss man hier unbedingt gegessen haben?', 'Che cosa bisogna assolutamente mangiare da queste parti?', 'What do you absolutely have to eat around here?'],
       ['Was ist das Geheimnis eines guten Kaffees?', 'Qual è il segreto di un buon caffè?', 'What is the secret of good coffee?'],
       ['Welches Gericht erinnert Sie an Ihre Kindheit?', 'Quale piatto le ricorda l’infanzia?', 'Which dish reminds you of your childhood?'],
-      ['Wann darf man in Italien keinen Cappuccino trinken?', 'Quando non si deve bere il cappuccino in Italia?', 'When should you never drink cappuccino in Italy?'],
+      ['Was darf man bei Tisch niemals tun?', 'Che cosa non si deve mai fare a tavola?', 'What should you never do at the table?'],
       ['Was sollte jeder Mensch kochen können?', 'Che cosa dovrebbero saper cucinare tutti?', 'What should everyone be able to cook?'],
     ],
     italy: [
-      ['Welches italienische Wort sollten wir unbedingt lernen?', 'Quale parola italiana dovremmo assolutamente imparare?', 'Which Italian word should we definitely learn?'],
-      ['Welche Handbewegung muss man in Italien kennen?', 'Quale gesto bisogna conoscere in Italia?', 'Which hand gesture do you need to know in Italy?'],
-      ['Was sollte man in Mailand nie anziehen?', 'Che cosa non si dovrebbe mai indossare a Milano?', 'What should you never wear in Milan?'],
-      ['Was ist Ihr Lieblingsort in dieser Stadt?', 'Qual è il suo posto preferito in questa città?', 'What is your favourite place in this city?'],
-      ['Was machen Touristen immer falsch?', 'Che cosa sbagliano sempre i turisti?', 'What do tourists always get wrong?'],
+      ['Was war das Mutigste, das Sie je getan haben?', 'Qual è la cosa più coraggiosa che ha mai fatto?', 'What is the bravest thing you have ever done?'],
+      ['Welches Abenteuer würden Sie sofort noch einmal erleben?', 'Quale avventura rivivrebbe subito?', 'Which adventure would you relive right away?'],
+      ['Wovor sollte man im Leben keine Angst haben?', 'Di che cosa non bisogna avere paura nella vita?', 'What should you not be afraid of in life?'],
+      ['Was ist hier in der Gegend Ihr Lieblingsort?', 'Qual è il suo posto preferito da queste parti?', 'What is your favourite place around here?'],
+      ['Was kennen hier nur die Einheimischen?', 'Che cosa conoscono qui solo le persone del posto?', 'What do only the locals know about here?'],
     ],
     party: [
-      ['Was bringt in Italien zu Silvester Glück?', 'Che cosa porta fortuna a Capodanno in Italia?', 'What brings good luck on New Year’s Eve in Italy?'],
-      ['Was war Ihr schönstes Silvester?', 'Qual è stato il suo Capodanno più bello?', 'What was your best New Year’s Eve?'],
-      ['Welchen guten Vorsatz sollte jeder haben?', 'Quale buon proposito dovrebbero avere tutti?', 'Which New Year’s resolution should everyone make?'],
+      ['Mit wem würden Sie gern eine Nacht durchtanzen?', 'Con chi le piacerebbe ballare tutta la notte?', 'Who would you love to dance the night away with?'],
+      ['Was war die beste Party Ihres Lebens?', 'Qual è stata la festa più bella della sua vita?', 'What was the best party of your life?'],
+      ['Zu welchem Lied muss einfach jeder tanzen?', 'Quale canzone fa ballare proprio tutti?', 'Which song gets absolutely everyone dancing?'],
       ['Was macht eine richtig gute Party aus?', 'Che cosa rende una festa davvero bella?', 'What makes a really good party?'],
-      ['Was sollte man im alten Jahr zurücklassen?', 'Che cosa bisognerebbe lasciare nell’anno vecchio?', 'What should you leave behind in the old year?'],
+      ['Worauf sollten wir heute anstoßen?', 'A che cosa dovremmo brindare oggi?', 'What should we drink to today?'],
     ],
     show: [
       ['Welchen Film muss man gesehen haben?', 'Quale film bisogna aver visto nella vita?', 'Which film does everyone have to see?'],

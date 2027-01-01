@@ -184,3 +184,23 @@ test('Zeiten und Entfernungen lesbar', () => {
   assert.deepEqual([5000, 65_000, 3_725_000, -5000].map(race.formatTime), ['0:05', '1:05', '1:02:05', '−0:05']);
   assert.deepEqual([47, 1240].map(race.formatDistance), ['50 m', '1,2 km']);
 });
+
+test('Ankunft zurücknehmen: Die Uhr läuft weiter, als hätte niemand getippt', () => {
+  const fresh = race.newRun(race.emptySetup(), { phase: 'real', team: 0, gps: false, simulated: false }, 0);
+  const t = fresh.startAt;
+  const min = 60_000;
+  let run = race.arrive(fresh, 0, t + 5 * min, null, false);
+  assert.equal(race.undoArrival(run, 1), run);
+  assert.deepEqual(race.undoArrival(run, 0), fresh);
+  assert.equal(race.totalTime(race.undoArrival(run, 0), t + 8 * min), race.totalTime(fresh, t + 8 * min));
+  // Auch nach gemeldeter Aufnahme und aus dem Ergebnis heraus.
+  for (let i = 0; i < race.stopCount(run); i++) {
+    run = race.finishRecording(run, i, t + (i * 10 + 7) * min);
+    const back = race.undoArrival(run, i);
+    assert.deepEqual([back.arrivals.length, back.recorded.length, race.stageOf(back, t + (i * 10 + 9) * min).kind], [i, i, 'travel']);
+    run = race.arrive(run, i + 1, t + (i * 10 + 15) * min, null, false);
+  }
+  assert.equal(race.finished(run), true);
+  const last = run.arrivals.length - 1;
+  assert.deepEqual(race.stageOf(race.undoArrival(run, last), t + 90 * min), { kind: 'travel', index: last });
+});

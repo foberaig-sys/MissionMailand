@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Defs, Path } from 'react-native-svg';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { playerName } from '../game/game';
 import { useGame } from '../store';
 import { Avatar } from '../ui/Avatar';
+import { Button, Row } from '../ui/components';
 import { haptic } from '../ui/haptics';
-import { type } from '../ui/theme';
-import { CardBack, CardFace, SuitSign } from './cards';
-import { FONT } from './fonts';
-import { Fade, GameIcon } from './icons';
+import { type, useTheme } from '../ui/theme';
+import { BLACK, GameArt, WHITE } from './art';
+import { CardBack, CardFace, RATIO, RED, SuitSign } from './cards';
 import { BUS_ROUNDS, fullDeck, guessRight, shuffle, sips, type Guess, type PlayingCard } from './logic';
 import { sound } from './sound';
-import { ButtonRow, Enter, GameButton, INK, native, Plate, Players, Scores, SOFT, Stage, Title, useRoom, type PlayProps, type Tone } from './ui';
+import { ButtonRow, Enter, Flip, Label, Players, POP, Sheet, Stage, Title, usePaint, usePlayerPaint, type PlayProps } from './ui';
 
 /** Erst wenn die Karte offen liegt, steht das Ergebnis da. */
-const FLIP_MS = 520;
+const FLIP_MS = 420;
 
 const start = (players: number[]) => ({
   deck: shuffle(fullDeck()),
@@ -30,11 +31,15 @@ const start = (players: number[]) => ({
 /** Busfahren: vier Karten sammeln, vor jedem Aufdecken tippen. */
 export function Bus({ game, players, tieWins }: PlayProps & { tieWins: boolean }) {
   const { state } = useGame();
-  const { width } = useWindowDimensions();
-  const room = useRoom(495);
+  const theme = useTheme();
+  const paintOf = usePlayerPaint();
   const [s, set] = useState(() => start(players));
   const [open, setOpen] = useState(false);
   const { drawn } = s;
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Richtet sich nach der höchsten Ablage, damit der Stapel beim Aufdecken nicht springt.
+  const card = Math.max(90, Math.min(width * 0.54, (height - insets.top - insets.bottom - 490) / RATIO, 260));
   const round = Math.floor(s.turn / players.length);
   const player = players[s.turn % players.length];
 
@@ -52,11 +57,16 @@ export function Bus({ game, players, tieWins }: PlayProps & { tieWins: boolean }
   if (round >= BUS_ROUNDS.length) {
     const most = Math.max(...Object.values(s.drunk));
     const drivers = players.filter((p) => s.drunk[p] === most);
+    const ranking = [...players].sort((a, b) => s.drunk[b] - s.drunk[a] || a - b);
     return (
-      <Stage scroll game={game} footer={<GameButton game={game} label="Noch einmal" onPress={() => set(start(players))} />}>
-        <DrivingBus drivers={drivers} />
-        <Title game={game} sub="Die meisten Schlücke des Spiels.">{`${drivers.map((p) => playerName(state, p)).join(' und ')} ${drivers.length > 1 ? 'fahren' : 'fährt'} heute Bus!`}</Title>
-        <Scores game={game} scores={s.drunk} unit={sips} />
+      <Stage scroll game={game} tray={<Button label="Noch einmal" onPress={() => set(start(players))} />}>
+        <DrivingBus drivers={drivers} color={game.color} />
+        <Title sub="Die meisten Schlücke des Spiels.">{`${drivers.map((p) => playerName(state, p)).join(' und ')} ${drivers.length > 1 ? 'fahren' : 'fährt'} heute Bus!`}</Title>
+        <Sheet style={{ padding: 0, paddingVertical: 6, gap: 0 }}>
+          {ranking.map((p) => (
+            <Row key={p} title={playerName(state, p)} leading={<Avatar player={p} size={36} />} trailing={<Text style={[type.headline, { color: theme.text, fontVariant: ['tabular-nums'] }]}>{sips(s.drunk[p])}</Text>} />
+          ))}
+        </Sheet>
       </Stage>
     );
   }
@@ -66,10 +76,10 @@ export function Bus({ game, players, tieWins }: PlayProps & { tieWins: boolean }
   const amount = round + 1;
   const { question, options } = BUS_ROUNDS[round];
   const left = amount - Object.values(s.given).reduce((a, b) => a + b, 0);
-  const card = Math.min(width * 0.46, room / 1.4);
 
   const guess = (id: Guess) => {
     if (drawn) return;
+    haptic.select();
     const [next, ...deck] = s.deck;
     set({ ...s, deck, given: {}, drawn: { card: next, right: guessRight(id, next, hand, tieWins) } });
   };
@@ -85,141 +95,110 @@ export function Bus({ game, players, tieWins }: PlayProps & { tieWins: boolean }
   return (
     <Stage
       game={game}
-      hud={
-        <Plate style={{ gap: 12 }}>
-          <View style={styles.head}>
-            <Avatar player={player} size={46} />
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={[type.title2, { color: INK }]}>{name}</Text>
-              <Text style={[type.subhead, { color: SOFT }]}>Runde {amount} von 4</Text>
-            </View>
-            <Glasses count={amount} />
-          </View>
-          <View style={styles.slots}>
-            {BUS_ROUNDS.map((_, i) => (
-              <Slot key={i} card={hand[i]} now={i === hand.length} compared={!open && ((round === 1 && i === 0) || (round === 2 && i < 2))} width={(Math.min(width, 480) - 32 - 30 - 36) / 4} />
-            ))}
-          </View>
-        </Plate>
-      }
-      footer={
+      paint={paintOf(player)}
+      hud={<Hand player={player} round={amount} cards={hand} compared={round === 1 ? 1 : round === 2 ? 2 : 0} />}
+      tray={
         !drawn || !open ? (
-          <View style={{ gap: 10, opacity: drawn ? 0.45 : 1 }}>
-            {[options.slice(0, 2), options.slice(2)].filter((row) => row.length).map((row, i) => (
-              <ButtonRow key={i}>
-                {row.map(({ id, label, suit }) => (
-                  <GameButton key={id} game={game} label={label} tone={toneOf(id)} icon={suit && <SuitSign suit={suit} size={22} color="#FFFFFF" />} onPress={() => guess(id)} />
-                ))}
-              </ButtonRow>
-            ))}
+          <View style={[styles.guesses, !!drawn && { opacity: 0.4 }]}>
+            {options.map(({ id, label, suit }) => <Choice key={id} id={id} label={label} suit={suit} onPress={() => guess(id)} />)}
           </View>
         ) : drawn.right ? (
           <>
+            <Label>{left ? `Verteile noch ${sips(left)}` : 'Alles verteilt. Prost!'}</Label>
             <Players players={players.filter((p) => p !== player)} values={s.given} onPress={(p) => left > 0 && set({ ...s, given: { ...s.given, [p]: (s.given[p] ?? 0) + 1 } })} />
             <ButtonRow>
-              {left < amount && <GameButton game={game} tone="dark" label="Neu verteilen" onPress={() => set({ ...s, given: {} })} />}
-              <GameButton game={game} label="Weiter" disabled={left > 0} onPress={next} />
+              {left < amount && <Button style={{ flex: 1 }} kind="secondary" label="Neu verteilen" onPress={() => set({ ...s, given: {} })} />}
+              <Button style={{ flex: 1 }} label="Weiter" disabled={left > 0} onPress={next} />
             </ButtonRow>
           </>
         ) : (
-          <GameButton game={game} label="Weiter" onPress={next} />
+          <Button label="Weiter" onPress={next} />
         )
       }>
-      {drawn && open ? (
-        <Enter key="result" from={-14}>
-          <Title game={game} sub={!drawn.right ? `${name} trinkt ${sips(amount)}.` : left ? `Verteile noch ${sips(left)}.` : 'Alles verteilt. Prost!'}>{drawn.right ? 'Richtig!' : 'Falsch!'}</Title>
-        </Enter>
-      ) : (
-        <Title game={game} sub={`Es geht um ${sips(amount)}.`}>{question}</Title>
-      )}
-      <Deck key={s.turn} width={card} card={drawn?.card} glow={open ? (drawn?.right ? '#5BE38E' : '#FF5A4F') : undefined} />
+      <View style={{ minHeight: 122 }}>
+        {drawn && open ? (
+          <Enter key="result">
+            <Title size={40} sub={drawn.right ? `${name} verteilt ${sips(amount)}.` : `${name} trinkt ${sips(amount)}.`}>{drawn.right ? 'Richtig!' : 'Falsch!'}</Title>
+          </Enter>
+        ) : (
+          <Title size={40} sub={`Es geht um ${sips(amount)}.`}>{question}</Title>
+        )}
+      </View>
+      <View style={{ alignItems: 'center' }}>
+        <Deck key={s.turn} width={card} card={drawn?.card} />
+      </View>
     </Stage>
   );
 }
 
-const toneOf = (id: Guess): Tone => (id === 'red' || id === 'hearts' || id === 'diamonds' ? 'red' : id === 'black' || id === 'spades' || id === 'clubs' ? 'dark' : 'main');
-
-/** Kartenstapel. Die oberste Karte hebt sich und dreht sich um. */
-function Deck({ width, card, glow }: { width: number; card?: PlayingCard; glow?: string }) {
-  const [flip] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (card) Animated.timing(flip, { toValue: 1, duration: FLIP_MS, easing: Easing.inOut(Easing.cubic), ...native }).start();
-  }, [card, flip]);
-  const side = (from: number) => ({
-    backfaceVisibility: 'hidden' as const,
-    transform: [
-      { perspective: 900 },
-      { translateY: flip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -26, 0] }) },
-      { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: [`${from}deg`, `${from + 180}deg`] }) },
-      { scale: flip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.12, 1.04] }) },
-    ],
-  });
+/** Tipp als große Taste. Farben und Zeichen sprechen für sich. */
+function Choice({ id, label, suit, onPress }: { id: Guess; label: string; suit?: PlayingCard['suit']; onPress: () => void }) {
+  const theme = useTheme();
+  const red = id === 'red' || id === 'hearts' || id === 'diamonds';
+  // Schwarz heißt hier immer Schwarz, auch im dunklen Modus. Dort hebt der Rand die Taste ab.
+  const black = id === 'black' || id === 'spades' || id === 'clubs';
+  const [back, ink] = red ? [RED, WHITE] : black ? [BLACK, WHITE] : [theme.accent, theme.onAccent];
   return (
-    <View style={{ width, height: width * 1.4 }}>
-      {[3, 2, 1].map((i) => <CardBack key={i} width={width} style={[styles.card, { position: 'absolute', left: i * 2.5, top: i * 3 }]} />)}
-      <Animated.View style={[StyleSheet.absoluteFill, side(0)]}>
-        <CardBack width={width} style={styles.card} />
-      </Animated.View>
-      {card && (
-        <Animated.View style={[StyleSheet.absoluteFill, side(180)]}>
-          <CardFace card={card} width={width} style={[styles.card, glow ? { boxShadow: `0 0 34px 6px ${glow}` } : null]} />
-        </Animated.View>
-      )}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.choice, { backgroundColor: back, borderColor: black ? theme.outline : back }, pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] }]}>
+      {suit && <SuitSign suit={suit} size={22} color={ink} />}
+      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[type.title2, { color: ink, flexShrink: 1 }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Wer dran ist und welche Karten schon gesammelt sind. Umrandet sind die Karten, um die es gerade geht. */
+function Hand({ player, round, cards, compared }: { player: number; round: number; cards: PlayingCard[]; compared: number }) {
+  const { state } = useGame();
+  const { on } = usePaint();
+  return (
+    <View style={styles.hand}>
+      <Avatar player={player} size={44} ring />
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[type.title2, { color: on }]}>{playerName(state, player)}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[type.subhead, { color: on }]}>Runde {round} von 4</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 2 }}>
+        {BUS_ROUNDS.map((_, i) => (
+          <View key={i} style={[styles.slot, { borderColor: i < compared ? on : 'transparent' }]}>
+            {cards[i] ? <CardFace card={cards[i]} width={32} /> : <View style={[styles.empty, { backgroundColor: on, opacity: i === cards.length ? 0.45 : 0.18 }]} />}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
-/** Platz für eine gesammelte Karte. Golden umrandet sind die Karten, um die es gerade geht. */
-function Slot({ card, width, now, compared }: { card?: PlayingCard; width: number; now: boolean; compared: boolean }) {
-  // Ab etwa 100 Punkten Breite zeigt die Karte lauter kleine Zeichen. Hier soll sie auf einen Blick lesbar sein.
-  const size = Math.min(width, 66);
+/** Kartenstapel. Die oberste Karte dreht sich um. */
+function Deck({ width, card }: { width: number; card?: PlayingCard }) {
+  // Der Rand trennt die schwarzen Karten im Stapel voneinander.
+  const edge = { borderWidth: 1, borderColor: '#FFFFFF40' };
   return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
-      {card ? (
-        <Enter from={18} style={[styles.slotCard, compared && styles.compared]}>
-          <CardFace card={card} width={size} />
-        </Enter>
-      ) : (
-        <View style={[styles.empty, { width: size, height: size * 1.4 }, now && { borderColor: '#FFD45C', borderStyle: 'solid', backgroundColor: '#FFD45C22' }]}>
-          <Text allowFontScaling={false} style={{ color: now ? '#FFD45C' : '#FFFFFF66', fontFamily: FONT.serif, fontSize: 24, fontWeight: '700' }}>{now ? '?' : ''}</Text>
-        </View>
-      )}
-    </View>
-  );
-}
-
-/** Je Schluck ein volles Glas. */
-function Glasses({ count }: { count: number }) {
-  return (
-    <View accessible accessibilityLabel={sips(count)} style={{ flexDirection: 'row', gap: 3 }}>
-      {Array.from({ length: count }, (_, i) => (
-        <Svg key={i} width={24} height={32} viewBox="0 0 24 32">
-          <Defs>
-            <Fade id="drink" list={[[0, '#FFD977'], [1, '#E08A12']]} />
-          </Defs>
-          <Path d="M4.4 10h15.200l-1.3 17q-.2 1.6-1.8 1.600h-9q-1.6 0-1.8-1.600z" fill="url(#drink)" />
-          <Path d="M2.5 2.500h19L19.4 28q-.2 2.3-2.5 2.300H7.100q-2.3 0-2.5-2.300z" fill="#FFFFFF" fillOpacity={0.14} stroke="#FFFFFF" strokeWidth={1.7} strokeLinejoin="round" />
-          <Path d="M7 7l1 17" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" opacity={0.75} />
-        </Svg>
-      ))}
+    <View style={{ width, height: width * RATIO + 14 }}>
+      {[2, 1].map((i) => <CardBack key={i} width={width} style={[edge, { position: 'absolute', top: i * 7, transform: [{ scaleX: 1 - i * 0.05 }] }]} />)}
+      <Flip open={!!card} width={width} height={width * RATIO} back={<CardBack width={width} style={edge} />} front={card && <CardFace card={card} width={width} />} />
     </View>
   );
 }
 
 /** Der Bus rollt herein, am Steuer sitzt, wer verloren hat. */
-function DrivingBus({ drivers }: { drivers: number[] }) {
-  const { height } = useWindowDimensions();
-  const [drive] = useState(() => new Animated.Value(0));
-  const size = Math.min(height * 0.28, 240);
+function DrivingBus({ drivers, color }: { drivers: number[]; color: string }) {
+  const drive = useSharedValue(0);
+  const size = 200;
   useEffect(() => {
     sound.play('win');
-    Animated.spring(drive, { toValue: 1, stiffness: 60, damping: 11, mass: 1, ...native }).start();
+    drive.set(withSpring(1, { ...POP, duration: 800 }));
   }, [drive]);
-  const face = size * (drivers.length > 1 ? 0.2 : 0.25);
+  const roll = useAnimatedStyle(() => ({ transform: [{ translateX: (drive.get() - 1) * 420 }] }));
+  const face = size * (drivers.length > 1 ? 0.24 : 0.3);
   return (
-    <Animated.View style={{ alignSelf: 'center', transform: [{ translateX: drive.interpolate({ inputRange: [0, 1], outputRange: [-420, 0] }) }, { rotate: drive.interpolate({ inputRange: [0, 0.7, 1], outputRange: ['-3deg', '2deg', '0deg'] }) }] }}>
-      <GameIcon id="bus" size={size} />
-      <View style={{ position: 'absolute', left: size * 0.23, width: size * 0.54, top: size * 0.335, height: size * 0.25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+    <Animated.View style={[{ width: size, height: size }, roll]}>
+      <GameArt id="bus" color={color} size={size} />
+      {/* Verdeckt die Karten im Fenster. */}
+      <View style={[styles.window, { left: size * 0.235, width: size * 0.53, top: size * 0.27, height: size * 0.33 }]}>
         {drivers.slice(0, 2).map((p) => <Avatar key={p} player={p} size={face} />)}
       </View>
     </Animated.View>
@@ -227,10 +206,10 @@ function DrivingBus({ drivers }: { drivers: number[] }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  slots: { flexDirection: 'row', gap: 12 },
-  slotCard: { borderRadius: 8, padding: 3, margin: -3, borderWidth: 0, boxShadow: '0 3px 8px rgba(0,0,0,0.4)' },
-  compared: { backgroundColor: '#FFD45C' },
-  empty: { borderRadius: 7, borderWidth: 1.5, borderColor: '#FFFFFF40', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  card: { boxShadow: '0 8px 18px rgba(0,0,0,0.45)' },
+  guesses: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  choice: { flexBasis: '45%', flexGrow: 1, minHeight: 64, borderRadius: 32, borderWidth: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  hand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  slot: { borderWidth: 2, borderRadius: 7, padding: 1.5 },
+  empty: { width: 32, height: 32 * RATIO, borderRadius: 4 },
+  window: { position: 'absolute', borderRadius: 14, backgroundColor: BLACK, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
 });

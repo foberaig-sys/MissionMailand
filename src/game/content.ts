@@ -12,7 +12,7 @@ export const MISSIONS: readonly (readonly string[])[] = [
   ],
   [
     'Bring drei Leute dazu, etwas völlig Belangloses zu fotografieren, zum Beispiel einen Poller.',
-    'Erfinde einen Mailänder Brauch und bring mindestens zwei Leute dazu, ihn mitzumachen.',
+    'Erfinde einen uralten Brauch und bring mindestens zwei Leute dazu, ihn mitzumachen.',
     'Erfinde ein Wort. Zwei andere müssen es von sich aus verwenden.',
     'Gründe einen Geheimclub mit Namen und Regel. Du brauchst zwei Mitglieder, und die anderen dürfen nichts davon erfahren.',
     'Erzähl zwei Leuten getrennt zwei Versionen derselben harmlosen Geschichte, bis sie darüber streiten, welche stimmt.',
@@ -30,10 +30,10 @@ export const MISSIONS: readonly (readonly string[])[] = [
 
 /** Für den letzten Tag: eine leichte Mission je Platz, damit niemand eine alte noch einmal bekommt. */
 export const LAST_DAY_MISSIONS: readonly string[] = [
-  'Bring jemanden dazu, dir seinen liebsten Moment der Reise zweimal zu erzählen.',
+  'Bring jemanden dazu, dir seinen liebsten Moment mit der Gruppe zweimal zu erzählen.',
   'Bring zwei Leute dazu, sich von einem Gegenstand zu verabschieden, zum Beispiel von einer Laterne.',
   'Lass dir von jemandem etwas tragen, das du leicht selbst tragen könntest.',
-  'Bring jemanden dazu, ein italienisches Wort nachzusprechen, das du gerade erfunden hast.',
+  'Bring jemanden dazu, ein Fremdwort nachzusprechen, das du gerade erfunden hast.',
   'Bring zwei Leute dazu, nacheinander auf die Uhr zu schauen, ohne nach der Zeit zu fragen.',
   'Bring jemanden dazu, ein Foto von dir in einer völlig unspektakulären Pose zu machen.',
 ];
@@ -54,7 +54,7 @@ export const EXTRA_MISSIONS: readonly string[] = [
   'Lass dir von zwei Leuten getrennt denselben Weg erklären.',
   'Bring jemanden dazu, mit dir im Gleichschritt zu gehen, bis es auffällt.',
   'Bring jemanden dazu, ein Selfie mit einem Mülleimer zu machen.',
-  'Sag dreimal „Das erinnert mich an Graz“, ohne dass jemand nach dem Grund fragt.',
+  'Sag dreimal „Davon habe ich schon geträumt“, ohne dass jemand nach dem Grund fragt.',
   'Bring jemanden dazu, eine Zahl zwischen eins und zehn zu raten, die du nie auflöst.',
   'Bring zwei Leute dazu, gleichzeitig nach oben zu schauen, wo nichts ist.',
   'Bring jemanden dazu, dir etwas aus dem Gesicht zu wischen, das gar nicht da ist.',
@@ -138,6 +138,7 @@ export const EVENTS: readonly ScoreEvent[] = [
   { id: 'object-dinner', category: 'object', label: 'Beim Abendessen', points: -1 },
   { id: 'word-most', category: 'word', label: 'Meiste Verstöße', points: -1 },
   { id: 'race-win', category: 'race', label: 'Im schnelleren Team', points: 1 },
+  { id: 'race-tour', category: 'race', label: 'Beste Stadtführung', points: 1 },
 ];
 
 export const RULES: readonly { title: string; points?: string; text: string }[] = [
@@ -147,10 +148,10 @@ export const RULES: readonly { title: string; points?: string; text: string }[] 
   { title: 'Mission tauschen', text: 'Einmal pro Reise. Die Ersatzmission zählt immer 1 Punkt.' },
   { title: 'Paranoia', points: '−1', text: 'Wer das verfluchte Objekt beim Abendessen bei sich hat, verliert 1 Punkt.' },
   { title: 'Tabu', points: '−1', text: 'Jeder schreibt am Morgen heimlich ein Wort. Ein doppeltes gilt sofort, sonst stimmt ihr anonym ab. Wer am Tag die meisten Verstöße hat, verliert 1 Punkt. Bei Gleichstand gilt es für alle Betroffenen. Pluspunkte gibt es keine.' },
-  { title: 'The Race', points: '+1', text: 'Zwei Teams zu dritt fahren mehrere Orte an, normalerweise je drei Sehenswürdigkeiten, und nehmen dort falsche Stadtführungen auf. Danach geht es für beide zum selben Zielort. Jede Person im schnelleren Team bekommt 1 Punkt.' },
+  { title: 'The Race', points: 'bis +2', text: 'Zwei Teams zu dritt fahren mehrere Orte an, normalerweise je drei Sehenswürdigkeiten, und nehmen dort falsche Stadtführungen auf. Danach geht es für beide zum selben Zielort. Jede Person im schnelleren Team bekommt 1 Punkt. Danach stimmt ihr geheim über die beste falsche Stadtführung ab. Sie bringt noch 1 Punkt.' },
   { title: 'Themen', text: 'Unter „Einstellungen“ bestimmt ihr, woher Missionen, Vorschläge und Fragen kommen: ein Thema für die ganze Quest, eines je Challenge oder jedes Mal frei nach Wahl der Person, die dran ist. Eine gezogene Mission behält ihr Thema.' },
   { title: 'Straßenumfragen', points: 'ohne Punkte', text: '„Wer von uns …?“ und die Lebensweisheiten findet ihr unter „Games“ bei den Sidequests. Sie laufen nur zum Spaß und ändern nichts am Punktestand.' },
-  { title: 'Mini-Games', points: 'ohne Punkte', text: 'Sieben kurze Spiele für zwischendurch, von Busfahren bis Letzter Finger. Ihr findet sie unter „Games“. Auch sie ändern nichts am Punktestand.' },
+  { title: 'Mini-Games', points: 'ohne Punkte', text: 'Neun kurze Spiele für zwischendurch, von Busfahren bis Kopfkino. Ihr findet sie unter „Games“. Auch sie ändern nichts am Punktestand.' },
   { title: 'Finale', text: 'Bei Gleichstand entscheidet ein Fremder, wer sympathischer wirkt. Der Letzte nimmt das verfluchte Objekt mit nach Hause.' },
 ];
 

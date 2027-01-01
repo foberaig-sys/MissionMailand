@@ -11,6 +11,7 @@ import { useGame } from '../../../store';
 import { useNow } from '../../../ui/clock';
 import { Footnote, Page } from '../../../ui/components';
 import { NextStep } from '../../../ui/NextStep';
+import { OpenMissions } from '../../../ui/OpenMissions';
 import { Symbol } from '../../../ui/Symbol';
 import { type, useTheme } from '../../../ui/theme';
 import { Stop } from '../../../ui/Thread';
@@ -54,6 +55,7 @@ export default function ProgressScreen() {
   return (
     <Page title="Fortschritt">
       <NextStep guide={guide} onOpen={open} />
+      <OpenMissions />
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push('/plan')}

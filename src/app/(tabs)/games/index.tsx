@@ -1,12 +1,10 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, Rect } from 'react-native-svg';
 
 import { questsFor, SIDEQUESTS } from '../../../game/sidequests';
 import { themeFor, themeInfo, THEMES } from '../../../game/themes';
-import { GameIcon, Glow } from '../../../games/icons';
+import { GameArt } from '../../../games/art';
 import { GAMES } from '../../../games/logic';
-import { LOOK } from '../../../games/ui';
 import { useGame } from '../../../store';
 import { Footnote, PagedPage } from '../../../ui/components';
 import { Symbol } from '../../../ui/Symbol';
@@ -25,30 +23,32 @@ export default function GamesScreen() {
   );
 }
 
-/** Je Spiel eine farbige, quadratische Karte, zwei pro Zeile. */
+/** Je Spiel eine Kachel in seiner Farbe, zwei pro Zeile. Bleibt eine übrig, nimmt sie die ganze Breite. */
 function MiniGames() {
   return (
     <>
       <View style={styles.grid}>
-        {GAMES.map(({ id, title, color, crowd }) => (
-          <Pressable
-            key={id}
-            accessibilityRole="button"
-            accessibilityLabel={`${title}, ${crowd}`}
-            onPress={() => router.push({ pathname: '/game', params: { id } })}
-            style={({ pressed }) => [styles.tile, { backgroundColor: color }, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}>
-            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-              <Defs>
-                <Glow id={`tile-${id}`} cx={0.5} cy={0.38} r={0.75} list={[[0, '#FFFFFF', 0.34], [0.5, '#FFFFFF', 0.05], [1, '#000000', 0.34]]} />
-              </Defs>
-              <Rect width="100%" height="100%" fill={`url(#tile-${id})`} />
-            </Svg>
-            <GameIcon id={id} size={112} />
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontFamily: LOOK[id].font }]}>
-              {title}
-            </Text>
-          </Pressable>
-        ))}
+        {GAMES.map(({ id, title, tagline, color, crowd }, i) => {
+          const wide = i === GAMES.length - 1 && i % 2 === 0;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityLabel={`${title}, ${crowd}`}
+              onPress={() => router.push({ pathname: '/game', params: { id } })}
+              style={({ pressed }) => [styles.tile, { backgroundColor: color }, wide ? styles.wide : styles.square, pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}>
+              <View style={!wide && { flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                <GameArt id={id} color={color} size={96} />
+              </View>
+              <View style={wide && { flex: 1, gap: 2 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[type.title2, { color: '#FFFFFF' }]}>
+                  {title}
+                </Text>
+                {wide && <Text maxFontSizeMultiplier={1.2} style={[type.subhead, { color: '#FFFFFF' }]}>{tagline}</Text>}
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
       <Footnote>Mini-Games laufen nur zum Spaß und ändern nichts am Punktestand.</Footnote>
     </>
@@ -95,8 +95,9 @@ function Sidequests() {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  tile: { width: '48.4%', aspectRatio: 1, borderRadius: 28, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8, overflow: 'hidden' },
-  name: { color: '#FFFFFF', fontSize: 21, lineHeight: 27, fontWeight: '700', textShadowColor: '#00000080', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  tile: { borderRadius: 28, borderCurve: 'continuous', padding: 16, overflow: 'hidden' },
+  square: { width: '48.4%', aspectRatio: 1 },
+  wide: { width: '100%', flexDirection: 'row-reverse', alignItems: 'center', gap: 16, padding: 20 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18, minHeight: 104, borderRadius: 24, borderCurve: 'continuous' },
   icon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });

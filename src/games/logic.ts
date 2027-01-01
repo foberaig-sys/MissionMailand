@@ -4,13 +4,13 @@ import type { Themed } from './content';
 
 type Random = () => number;
 
-export type GameId = 'bus' | 'imposter' | 'forehead' | 'bomb' | 'scale' | 'bluff' | 'finger';
+export type GameId = 'bus' | 'imposter' | 'forehead' | 'bomb' | 'scale' | 'bluff' | 'finger' | 'who' | 'ideas';
 export type GameInfo = {
   id: GameId;
   title: string;
   /** Ein Satz für die Startseite des Spiels. */
   tagline: string;
-  /** Farbe der Karte und des Spiels. Weiße Schrift muss darauf lesbar sein. */
+  /** Farbe der Kachel und des Spiels, aus derselben Palette wie die Spielerfarben. Weiße Schrift muss darauf lesbar sein. */
   color: string;
   /** Wie viele mitspielen. Fehlt, wenn niemand ausgewählt werden muss. */
   players?: readonly [min: number, max: number];
@@ -21,7 +21,7 @@ export type GameInfo = {
 
 export const GAMES: readonly GameInfo[] = [
   {
-    id: 'bus', title: 'Busfahren', tagline: 'Vier Karten, vier Tipps. Wer falsch liegt, trinkt.', color: '#1E7A46', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
+    id: 'bus', title: 'Busfahren', tagline: 'Vier Karten, vier Tipps. Wer falsch liegt, trinkt.', color: '#2B7A4B', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
     how: [
       'Jeder sammelt vier Karten. Vor jedem Aufdecken wird getippt.',
       'Runde 1: Rot oder Schwarz? Es geht um 1 Schluck.',
@@ -32,7 +32,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'imposter', title: 'Imposter', tagline: 'Alle kennen das Wort. Nur eine Person blufft.', color: '#6A35B0', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
+    id: 'imposter', title: 'Imposter', tagline: 'Alle kennen das Wort. Nur eine Person blufft.', color: '#7A45BD', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
     how: [
       'Gebt das Handy reihum weiter. Alle sehen dasselbe geheime Wort, nur der Imposter sieht bloß das Thema.',
       'Sagt der Reihe nach je einen Hinweis zum Wort. Nicht zu deutlich, sonst errät es der Imposter.',
@@ -41,7 +41,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'forehead', title: 'Stirnraten', tagline: '60 Sekunden, ein Zettel, viele Hinweise.', color: '#BF560A', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    id: 'forehead', title: 'Stirnraten', tagline: '60 Sekunden, ein Handy, viele Hinweise.', color: '#B9500A', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
     how: [
       'Eine Person hält sich das Handy quer an die Stirn, der Bildschirm zeigt zu den anderen.',
       'Die anderen erklären den Begriff, ohne ihn zu nennen.',
@@ -50,7 +50,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'bomb', title: '...BOOM', tagline: 'Antworten, weitergeben, nicht hochgehen.', color: '#B42318', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    id: 'bomb', title: '...BOOM', tagline: 'Antworten, weitergeben, nicht hochgehen.', color: '#D92D20', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
     how: [
       'Die App nennt ein Stichwort und zündet die Bombe. Wie lange sie tickt, weiß niemand.',
       'Sagt etwas Passendes und gebt das Handy sofort weiter. Nichts zählt doppelt.',
@@ -67,7 +67,7 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'bluff', title: 'Bluff', tagline: 'Erfinde die beste Lüge und finde die Wahrheit.', color: '#A82465', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
+    id: 'bluff', title: 'Bluff', tagline: 'Erfinde die beste Lüge und finde die Wahrheit.', color: '#B32D6E', players: [3, 6], crowd: '3 bis 6 Personen', themed: true,
     how: [
       'Zu einer kuriosen Frage erfindet jeder heimlich eine glaubwürdige falsche Antwort.',
       'Danach geht das Handy noch einmal herum und jeder sucht die echte.',
@@ -75,11 +75,32 @@ export const GAMES: readonly GameInfo[] = [
     ],
   },
   {
-    id: 'finger', title: 'Letzter Finger', tagline: 'Alle Finger drauf. Einer bleibt übrig.', color: '#1467D8', crowd: '2 bis 5 Personen', themed: true,
+    id: 'finger', title: 'Letzter Finger', tagline: 'Alle Finger drauf. Einer bleibt übrig.', color: '#2563C9', crowd: '2 bis 8 Personen', themed: false,
     how: [
-      'Legt alle gleichzeitig einen Finger auf den Bildschirm und haltet still.',
-      'Die App lässt einen Finger nach dem anderen ausscheiden.',
-      'Wer übrig bleibt, bekommt die Aufgabe.',
+      'Bis 5 Personen: Legt alle gleichzeitig einen Finger auf den Bildschirm und haltet still.',
+      'Bis 8 Personen: Tippt nacheinander auf eine freie Stelle und merkt euch die Farbe eures Punkts. Noch einmal antippen entfernt ihn.',
+      'Die App lässt einen Punkt nach dem anderen ausscheiden.',
+      'Wer übrig bleibt, ist es. Was das bedeutet, macht ihr euch vorher aus.',
+    ],
+  },
+  {
+    id: 'who', title: 'Wer bin ich?', tagline: 'Alle wissen, wer du bist. Nur du nicht.', color: '#8C6200', players: [2, 6], crowd: '2 bis 6 Personen', themed: true,
+    how: [
+      'Jede Person ist jemand Berühmtes, weiß aber nicht wer. Die Namen wählt die App oder ihr denkt sie euch füreinander aus.',
+      'Bist du dran, drehst du den Bildschirm zu den anderen, ohne hinzuschauen. Sie sehen deinen Namen.',
+      'Stell Fragen, auf die man nur mit Ja oder Nein antworten kann, zum Beispiel „Lebe ich noch?“',
+      'Bei Ja fragst du weiter. Bei Nein tippen die anderen auf „Nein“ und die nächste Person ist dran.',
+      'Wer den eigenen Namen als Erster errät, gewinnt. Die anderen spielen weiter, bis nur noch eine Person übrig ist.',
+    ],
+  },
+  {
+    id: 'ideas', title: 'Kopfkino', tagline: 'Vorspielen, erklären oder zeichnen.', color: '#4A5568', players: [2, 6], crowd: '2 bis 6 Personen', themed: false,
+    how: [
+      'Du siehst geheim drei Begriffe. Der leichte bringt 1 Punkt, der schwere 3.',
+      'Such dir einen aus und entscheide: Pantomime, Erklären oder Zeichnen.',
+      'Manchmal gibt es eine Extra-Regel. Sie bringt 1 Punkt mehr.',
+      'Die anderen haben 60 Sekunden zum Raten.',
+      'Erraten: Du und die Person, die es erraten hat, bekommt beide die Punkte.',
     ],
   },
 ];
@@ -109,6 +130,12 @@ export function deckOf<T>(pool: Record<Themed, readonly T[]>, random: Random = M
     used.add(drawn.item);
     return drawn;
   };
+}
+
+/** Wer bin ich?: die nächste Person in der Reihe, die sich noch nicht erraten hat. */
+export function nextAsker(players: readonly number[], current: number, found: readonly number[]): number {
+  const at = players.indexOf(current);
+  return [...players.slice(at + 1), ...players.slice(0, at + 1)].find((p) => !found.includes(p)) ?? current;
 }
 
 // Busfahren

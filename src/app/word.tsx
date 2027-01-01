@@ -133,7 +133,8 @@ export default function WordScreen() {
 function Write({ player, day, onSubmit }: { player: number; day: number; onSubmit: (word: string) => void }) {
   const theme = useTheme();
   const [word, setWord] = useState('');
-  const fixed = themeFor(useGame().state.themes, 'word');
+  const { themes, seed } = useGame().state;
+  const fixed = themeFor(themes, 'word');
   const [own, setOwn] = useState<ThemeId>('mix');
   return (
     <View style={styles.form}>
@@ -156,7 +157,7 @@ function Write({ player, day, onSubmit }: { player: number; day: number; onSubmi
       <Text style={[type.subhead, styles.text, { color: theme.secondary }]}>Keine Idee? Drei Vorschläge nur für dich:</Text>
       {!fixed && <ThemeStrip value={own} onChange={setOwn} />}
       <View style={styles.ideas}>
-        {wordsFor(fixed ?? own, player, day).map((idea) => (
+        {wordsFor(fixed ?? own, player, day, seed).map((idea) => (
           <Pressable
             key={idea}
             accessibilityRole="button"

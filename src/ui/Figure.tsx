@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { colorOf, playerName } from '../game/game';
@@ -11,8 +11,9 @@ import { haptic } from './haptics';
 const RATIO = 440 / 980;
 const FLOOR = 22;
 
-/** Bühne, auf die die Person als Ganzkörperfigur springt und dann ihre eigene Pose einnimmt. `height`: ohne Bühne, direkt auf dem Hintergrund. */
-export function Figure({ player, height: free }: { player: number; height?: number }) {
+/** Bühne, auf die die Person als Ganzkörperfigur springt und dann ihre eigene Pose einnimmt. `height`: ohne Bühne, direkt auf dem Hintergrund.
+ * `waiting`: Die Person steht still da und nimmt ihre Pose erst ein, wenn sie an der Reihe ist, etwa beim Wischen. `stage`: Höhe der Bühne. */
+export function Figure({ player, height: free, stage: wanted, waiting }: { player: number; height?: number; stage?: number; waiting?: boolean }) {
   const { state } = useGame();
   const { height: screen } = useWindowDimensions();
   const figure = figureFor(state.names[player]);
@@ -20,6 +21,8 @@ export function Figure({ player, height: free }: { player: number; height?: numb
   const [hop] = useState(() => new Animated.Value(0));
   const [pose] = useState(() => new Animated.Value(0));
   const known = figure !== undefined;
+  /** Steht schon auf der Bühne und muss nicht mehr hereinspringen. */
+  const standing = useRef(false);
 
   useEffect(() => {
     if (!known) return;
@@ -27,6 +30,16 @@ export function Figure({ player, height: free }: { player: number; height?: numb
     let landing: ReturnType<typeof setTimeout> | undefined;
     let left = false;
     const native = { useNativeDriver: Platform.OS !== 'web' };
+    if (waiting) {
+      standing.current = true;
+      enter.setValue(1);
+      hop.setValue(0);
+      animation = Animated.timing(pose, { toValue: 0, duration: 150, ...native });
+      animation.start();
+      return () => animation?.stop();
+    }
+    const already = standing.current;
+    standing.current = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (left) return;
       if (reduce) {
@@ -34,11 +47,11 @@ export function Figure({ player, height: free }: { player: number; height?: numb
         enter.setValue(1);
         animation = Animated.timing(pose, { toValue: 1, duration: 300, ...native });
       } else {
-        // Wartet, bis das Blatt hochgefahren ist.
+        // Beim ersten Mal springt sie herein, sobald das Blatt hochgefahren ist.
         animation = Animated.sequence([
-          Animated.delay(300),
+          Animated.delay(already ? 60 : 300),
           Animated.spring(enter, { toValue: 1, stiffness: 130, damping: 13, mass: 1, restDisplacementThreshold: 0.01, restSpeedThreshold: 0.1, ...native }),
-          Animated.delay(150),
+          Animated.delay(already ? 0 : 150),
           Animated.parallel([
             Animated.sequence([
               Animated.timing(hop, { toValue: 1, duration: 190, easing: Easing.out(Easing.quad), ...native }),
@@ -47,7 +60,7 @@ export function Figure({ player, height: free }: { player: number; height?: numb
             Animated.sequence([Animated.delay(130), Animated.timing(pose, { toValue: 1, duration: 110, ...native })]),
           ]),
         ]);
-        landing = setTimeout(haptic.open, 700);
+        if (!already) landing = setTimeout(haptic.open, 700);
       }
       animation.start();
     });
@@ -56,11 +69,11 @@ export function Figure({ player, height: free }: { player: number; height?: numb
       clearTimeout(landing);
       animation?.stop();
     };
-  }, [known, enter, hop, pose]);
+  }, [known, waiting, enter, hop, pose]);
 
   if (!figure) return <Avatar player={player} size={free ? Math.min(free * 0.6, 200) : 96} ring={!!free} />;
 
-  const stage = free ?? Math.min(screen * 0.5, 460);
+  const stage = free ?? wanted ?? Math.min(screen * 0.5, 460);
   const height = stage - FLOOR - 26;
   const size = { width: height * RATIO, height };
   const translateY = Animated.add(

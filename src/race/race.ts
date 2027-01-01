@@ -265,6 +265,12 @@ export function arrive(run: Run, index: number, now: number, distance: number | 
   return { ...run, arrivals: [...run.arrivals, { at: now, distance, ...(forced ? { forced } : {}) }] };
 }
 
+/** Nimmt die letzte Ankunft zurück. Die Uhr läuft weiter, als hätte niemand getippt: Die Zeit des Abschnitts zählt ab seinem Beginn. */
+export function undoArrival(run: Run, index: number): Run {
+  if (index < 0 || index !== run.arrivals.length - 1) return run;
+  return { ...run, arrivals: run.arrivals.slice(0, index), recorded: run.recorded.slice(0, index) };
+}
+
 export function finishRecording(run: Run, index: number, now: number): Run {
   const stage = stageOf(run, now);
   if (stage.kind !== 'guide' || stage.index !== index || stage.recorded) return run;
